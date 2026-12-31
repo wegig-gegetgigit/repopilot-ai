@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#101c20" />
+    <link rel="icon" href="data:," />
+    <title>Lintas Jawa • Magelang–Jogja</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <section id="incompatible" hidden>
+      <h2>Grafis 3D belum siap</h2>
+      <p id="reason">
+        Gunakan Chrome, Edge atau Android System WebView terbaru dengan WebGL 2
+        dan akselerasi grafis aktif.
+      </p>
+      <button onclick="location.reload()">Muat ulang</button>
+    </section>
+    <main>
+      <div class="card mission">
+        <div class="line">
+          <div>
+            <small>LINTAS &nbsp;/&nbsp; JAWA</small>
+            <h1 id="place">Alun-Alun Magelang</h1>
+          </div>
+        </div>
+        <div class="task">
+          <b id="step">01</b><span id="goal">Memuat rute…</span
+          ><strong id="dist"></strong>
+        </div>
+        <div class="track"><i></i></div>
+      </div>
+      <nav>
+        <button id="jobs" title="Aktivitas (J)">
+          <svg viewBox="0 0 24 24">
+            <path d="M5 21V4m0 1c5-6 9 5 15-1v11c-6 5-10-6-15 0" /></svg
+          ><span>Aktivitas</span>
+        </button>
+        <button id="locate" aria-label="Buka peta" title="Peta (M)">
+          <svg viewBox="0 0 24 24">
+            <path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15" /></svg
+          ><span>Peta</span>
+        </button>
+        <button id="sun" aria-label="Ganti siang malam">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"
+            /></svg
+          ><svg viewBox="0 0 24 24">
+            <path d="M21 14A10 10 0 0 1 10 3 9.3 9.3 0 1 0 21 14Z" />
+          </svg>
+        </button>
+        <button id="menu" aria-label="Buka menu">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
+      </nav>
+      <aside hidden class="card">
+        <small>PERJALANAN</small>
+        <a id="switch" href="./">Jelajah peta asli</a>
+        <label class="qualityLabel"
+          >Grafis
+          <select id="quality" aria-label="Grafis">
+            <option value="auto">Otomatis</option>
+            <option value="eco">Hemat</option>
+            <option value="low">Ringan</option>
+            <option value="high">Detail</option>
+          </select>
+        </label>
+        <output id="metrics"></output>
+        <button id="full" hidden>Layar penuh</button>
+        <button id="audio" aria-pressed="false">Suara mesin · Mati</button>
+        <button id="time">Siang / malam</button>
+        <button id="reset">Ulang dari awal</button>
+        <a href="./atlas.html">Atlas geografis ↗</a>
+        <p class="help">
+          Tekan Q untuk memukul. Dekati warga untuk menyapa (E) dan pilih
+          balasan 1 atau 2 atau tahan R untuk merampok. Dekati motor atau mobil
+          lalu tekan G untuk mengambilnya. Tekan F untuk turun saat pelan. Buka
+          Peta (M) untuk ke pasar. Tekan B di depan lapak untuk belanja. Tekan J
+          untuk aktivitas dan H di depan pintu rumah warga.
+        </p>
+        <button id="close">Lanjut main</button>
+        <button id="deleteSave" hidden>Hapus progres…</button>
+      </aside>
+      <div id="marker"><span>◆</span></div>
+      <div id="visit" hidden>
+        <button id="aerial">Panorama</button>
+        <button id="summit">Ke stupa</button>
+      </div>
+      <div id="stars" hidden></div>
+      <div id="routine" hidden></div>
+      <div id="objective" hidden></div>
+      <div id="wallet" hidden></div>
+      <button id="punch" hidden aria-label="Pukul (Q)" title="Pukul (Q)">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M5 14 3 9q0-2 2-2l1 1V5a2 2 0 0 1 4 0v3-5a2 2 0 0 1 4 0v5-4a2 2 0 0 1 4 0v5-3a2 2 0 0 1 4 0v7l-3 5v4H9v-4l-4-4ZM6 8l2 3h5a2 2 0 0 1 0 4h-3"
+          /></svg
+        >Q
+      </button>
+      <div id="replies" hidden>
+        <b id="localName"></b><button id="reply1"></button
+        ><button id="reply2"></button>
+      </div>
+      <div id="actions">
+        <button id="gather" hidden>E　Sapa Pak Darto</button
+        ><button id="house" hidden>H　Masuk rumah</button>
+        <button id="buy" hidden>B　Menu</button>
+        <button id="speak" hidden>E　Sapa</button>
+        <button id="rob" hidden>R　Tahan · Rampok</button>
+        <button id="seize" hidden>G　Ambil kendaraan</button>
+      </div>
+      <div class="bottom">
+        <div id="speed" class="card"></div>
+        <div id="tip">WASD　Jalan　·　Shift　Lari　·　Geser　Kamera</div>
+        <button id="ride">F　Naik motor</button>
+      </div>
+      <div id="pad"><div></div></div>
+      <button id="brake" hidden>Rem</button>
+      <button id="run">Lari</button>
+      <div id="msg" hidden></div>
+      <canvas id="radar" width="256" height="256"></canvas>
+      <a
+        id="credit"
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noopener"
+        >© OpenStreetMap contributors · SRTM</a
+      >
+    </main>
+    <dialog id="erase">
+      <h2>Hapus progres lokal?</h2>
+      <p>
+        Saldo akan kembali ke Rp20.000. Rekor sprint dan riwayat kegiatan serta
+        kecamatan akan hilang.
+      </p>
+      <button id="eraseNo" autofocus>Batal</button
+      ><button id="eraseYes">Hapus progres</button>
+    </dialog>
+    <dialog id="board">
+      <header>
+        <div>
+          <small>MAGELANG &nbsp; / &nbsp; KEGIATAN</small>
+          <h2>Aktivitas</h2>
+        </div>
+        <button id="dismiss" aria-label="Tutup">✕</button>
+      </header>
+      <div class="summary">
+        <span id="score"></span><b id="balance"></b>
+        <progress id="scoreBar" max="6" value="0"></progress>
+        <span id="areaScore"></span><span id="record"></span>
+      </div>
+      <div class="choices">
+        <button data-job="sprint">
+          <em>01</em
+          ><span>Sprint Alun-Alun<small>6 titik · 22 detik</small></span
+          ><b>18.000</b>
+        </button>
+        <button data-job="market">
+          <em>02</em
+          ><span>Jajanan pasar<small>Ambil dan antar pesanan</small></span
+          ><b>26.000</b>
+        </button>
+        <button data-job="visit">
+          <em>03</em
+          ><span>Titipan tetangga<small>Temui penghuni rumah</small></span
+          ><b>15.000</b>
+        </button>
+        <button data-job="harvest">
+          <em>04</em
+          ><span
+            >Panen padi<small>Bantu Pak Darto di sawah Magelang</small></span
+          ><b>35.000</b>
+        </button>
+        <button data-job="cargo" data-model="0">
+          <em>05</em
+          ><span
+            >Ekspedisi Artos<small>Antar dengan MPV · ikuti GPS</small></span
+          ><b>85.000</b>
+        </button>
+        <button data-job="ojek">
+          <em>06</em
+          ><span>Ojek Sleman<small>Jemput dan antar penumpang</small></span
+          ><b>32.000</b>
+        </button>
+      </div>
+      <small>UJI JALAN &nbsp; / &nbsp; GARASI</small>
+      <div class="garage">
+        <button data-job="drive" data-model="0">Aruna MPV</button
+        ><button data-job="drive" data-model="1">Lintang Cross</button
+        ><button data-job="drive" data-model="2">Merapi SUV</button>
+      </div>
+      <p id="persistence"></p>
+      <button id="cancelJob" hidden>Batalkan aktivitas</button>
+    </dialog>
+    <dialog id="picker">
+      <header>
+        <b>PETA &nbsp; / &nbsp; MAGELANG – JOGJA</b
+        ><button id="done">Kembali</button>
+      </header>
+      <div class="mapView">
+        <section id="sheet">
+          <canvas
+            id="district"
+            aria-label="Peta jalan interaktif Magelang sampai Jogja"
+          ></canvas>
+          <div class="mapNav">
+            <button id="myPos">Lokasi saya</button
+            ><button id="region">Wilayah</button
+            ><button id="fit" hidden>Rute</button>
+          </div>
+          <div class="zoom">
+            <b>↑ U</b><button id="zoomIn" aria-label="Perbesar">+</button
+            ><button id="zoomOut" aria-label="Perkecil">−</button>
+          </div>
+          <span id="measure"></span
+          ><span id="mapHint">Ketuk untuk pasang pin</span>
+          <small>© OpenStreetMap contributors · SRTM</small>
+        </section>
+        <section id="finder">
+          <div id="hubs"></div>
+          <div class="query">
+            <input
+              id="search"
+              type="search"
+              placeholder="Cari toko, jalan, tempat…"
+              aria-label="Cari lokasi"
+            /><select id="filter" aria-label="Kategori">
+              <option value="">Semua</option>
+            </select>
+          </div>
+          <div id="quick">
+            <button data-grup="mall">Mal</button
+            ><button data-grup="marketplace">Pasar</button
+            ><button data-grup="kecamatan">21 kecamatan</button>
+          </div>
+          <div id="count"></div>
+          <div class="cols">
+            <div id="results"></div>
+            <div id="info">
+              Pilih lokasi untuk melihat detail, pindah ke sana, atau
+              menandainya di radar.
+            </div>
+          </div>
+          <div class="map-actions">
+            <button id="nearby">Bangunan sekitar</button
+            ><button id="clear">Hapus tujuan</button>
+          </div>
+        </section>
+      </div>
+    </dialog>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

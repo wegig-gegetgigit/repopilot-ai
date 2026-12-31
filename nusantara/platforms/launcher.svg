@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+ <linearGradient id="evening" x2="0" y2="1"><stop stop-color="#1d4651"/><stop offset="1" stop-color="#091923"/></linearGradient>
+ <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffdd78"/><stop offset="1" stop-color="#ef6737"/></linearGradient>
+</defs>
+<rect fill="url(#evening)" width="512" height="512" rx="110"/>
+<circle cx="292" cy="195" r="113" fill="url(#sun)"/>
+<path fill="#55968b" d="m0 276 107-59 28 3 94-79 20 6 86 78 48-18 129 67v123H0z"/>
+<path fill="#182f37" d="m0 309 142-53 86-114-15 72-33 49 78-21 47 10 78-45-13 28 72 19 70 46v93H0z"/>
+<path fill="#0b1b25" d="M0 278q130 26 313-3l199 16v110q-3 108-108 111H108Q4 509 0 403Z"/>
+<path fill="#f7cc69" d="M83 445c44-85 299-88 216-133-19-10-35-18-21-37l18-1c-14 17 16 25 37 35 92 47-93 67-110 136Z"/>
+<path fill="#fff3cd" d="M272 445c-2-60 183-102 73-143-18-6-33-15-38-28l12 1c14 17 105 27 94 67-6 27-68 61-39 103Z"/>
+</svg>

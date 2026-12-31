@@ -1,0 +1,74 @@
+import osmium as o,json, csv,html,math
+from pathlib import Path
+from collections import Counter
+from shapely.geometry import LineString,Polygon,Point
+from shapely import STRtree
+out=Path('public/data')
+m=json.load(open('public/map/index.json'))
+tile={(t['x'],t['z']):t['file'] for t in m['tiles']}
+file='public/data/local.osm.pbf'
+def project(x,y):return (x-110.2177)*110340,(-7.477-y)*110600
+def center(pts):
+ if len(pts)==1:return pts[0]
+ if len(pts)>3 and pts[0]==pts[-1]:
+  return Polygon(pts).representative_point().coords[0]
+ return LineString(pts).interpolate(.5,normalized=True).coords[0]
+keys='shop craft office amenity tourism healthcare leisure advertising advertisement sign'.split()
+def kind(t):
+ if t.get('man_made') in ('advertising','billboard') or any(k in t for k in ['advertising','advertisement','sign']):return 'reklame'
+ for k in keys:
+  if t.get(k) and t[k] not in ['no','vacant','closed','disused']:return k
+ if t.get('building') in ('retail','commercial','shop','kiosk','supermarket'):return 'building'
+rels=[]; needed=set()
+for r in o.FileProcessor(file,o.osm.RELATION):
+ if kind(r.tags):
+  ways=[a.ref for a in r.members if a.type=='w' and a.role!='inner']
+  needed.update(ways);rels.append((r.id,dict(r.tags),ways,str(r.timestamp)))
+rows=[]; streets=[];names=[]; centers={}
+def add(id,t,pos,date):
+ lon,lat=pos
+ x,z=project(lon,lat)
+ a,b=round(x/2000)*2000,round(z/2000)*2000
+ if (a,b) not in tile:return
+ k=kind(t)
+ fields='name brand operator alt_name official_name branch description opening_hours cuisine takeaway delivery wheelchair building building:levels height width direction inscription advertising man_made image wikimedia_commons mapillary website contact:website addr:full addr:street addr:housenumber addr:postcode addr:city addr:district addr:subdistrict addr:village addr:place'.split()
+ d=dict(id=id,grup=k,jenis=t.get(k,t.get('advertising',t.get('man_made',''))),**{f:t.get(f,'') for f in fields})
+ d.update(lon=round(lon,7),lat=round(lat,7),x=round(x,2),z=round(z,2),glb=tile[a,b],lokal_x=round(x-a,2),lokal_z=round(z-b,2),patokan=min(m['places'],key=lambda n:math.dist(m['places'][n],(x,z))),edit_osm=date,url='https://www.openstreetmap.org/'+id,contoh='')
+ rows.append(d)
+for f in o.FileProcessor(file).with_locations().with_filter(o.filter.EntityFilter(o.osm.NODE|o.osm.WAY)):
+ t=f.tags
+ if f.is_way():
+  road='highway' in t and 'name' in t
+  if not (road or f.id in needed or kind(t)):continue
+  pts=[(n.lon,n.lat) for n in f.nodes if n.location.valid()]
+  if not pts:continue
+  if road and len(pts)>1:streets.append(LineString([project(*p) for p in pts]));names.append(t['name'])
+  pos=center(pts)
+  if f.id in needed:centers[f.id]=pos
+  id='way/'
+ else:
+  if not kind(t):continue
+  pos=f.location.lon,f.location.lat
+  id='node/'
+ if kind(t):add(id+str(f.id),dict(t),pos,str(f.timestamp))
+for i,t,ways,date in rels:
+ p=next((centers[w] for w in ways if w in centers),None)
+ if p:add('relation/'+str(i),t,p,date)
+tree=STRtree(streets)
+for d in rows:
+ p=Point(d['x'],d['z']);idx=tree.nearest(p)
+ d['jalan_terdekat']=names[idx];d['jarak_meter']=round(p.distance(streets[idx]),1)
+ if d['name'] and (d['grup'] in ('shop','craft','office') or d['jenis'] in ('restaurant','cafe','fast_food','pharmacy','hotel','guest_house','food_court','bank','fuel','bar')):
+  d['contoh']='contoh-svg/'+d['id'].replace('/','-')+'.svg'
+  color=['#a92c22','#005c54','#143a63','#5a222d'][int(d['id'].split('/')[1])%4]
+  name=html.escape(d['name'])
+  size=min(102,int(1700/len(d['name'])))
+  (out/d['contoh']).write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300"><title>Desain contoh</title><rect width="1200" height="300" fill="{color}"/><path fill="#ffc447" d="M0 0H1200V20H0zM0 280H1200V300H0z"/><text font-family="sans-serif" font-weight="bold" text-anchor="middle" font-size="{size}" x="600" y="{150+size*.34}" fill="white">{name}</text></svg>')
+rows.sort(key=lambda d:(d['z'],d['x']))
+for fn,subset in [('semua',rows),('toko',[r for r in rows if r['grup']=='shop']),('reklame',[r for r in rows if r['grup']=='reklame'])]:
+ with (out/(fn+'.csv')).open('w',encoding='utf-8-sig') as f:
+  w=csv.DictWriter(f,fieldnames=rows[0]);w.writeheader()
+  for d in subset:w.writerow({k:"'"+v if k!='glb' and isinstance(v,str) and v.startswith(('=','+','-','@')) else v for k,v in d.items()})
+ print(fn,len(subset),{k:sum(bool(d[k]) for d in subset) for k in ['name','addr:street','opening_hours','contoh','image','inscription']})
+json.dump(dict(type='FeatureCollection',features=[dict(type='Feature',properties=d,geometry=dict(type='Point',coordinates=[d['lon'],d['lat']])) for d in rows]),open(out/'lokasi.geojson','w'),ensure_ascii=False)
+print(Counter(r['grup'] for r in rows))

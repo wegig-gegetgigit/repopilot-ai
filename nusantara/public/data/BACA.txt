@@ -1,0 +1,16 @@
+Kabupaten dan Kota Magelang serta koridor Jogja | 375 bagian GLB
+
+© OpenStreetMap contributors, ODbL 1.0
+https://www.openstreetmap.org/copyright
+Sumber Geofabrik Java, timestamp header PBF 2026-12-29T21:22:51Z.
+https://download.geofabrik.de/asia/indonesia/java.html
+Pertahankan atribusi ini dan lisensi ODbL saat membagikan basis data turunan.
+Medan GLB memakai AWS Terrain Tiles (SRTM). Lihat README.md dalam paket 3D.
+
+semua.csv dan lokasi.geojson berisi titik pilihan dari node, way, dan relasi dengan anggota way. toko.csv hanya grup shop. Usaha kuliner banyak tercatat dalam grup amenity. Bangunan komersial tanpa data usaha bukan bukti toko aktif. Satu tempat bisa direkam beberapa kali. Kolom kosong artinya data tidak tersedia. Waktu edit OSM bukan waktu verifikasi lapangan.
+Koordinat WGS84. Lokasi area diwakili titik interior, garis diwakili titik tengah, relasi oleh salah satu anggota. Patokan adalah tujuan atlas terdekat. Pasar Alun-Alun adalah tujuan rekaan dalam permainan dan tidak membuktikan pasar permanen di titik itu. Jalan terdekat dihitung dari garis jalan bernama, bukan alamat terverifikasi. Gunakan addr:street untuk alamat yang tercatat.
+Untuk 3D, muat file kolom glb. X dan Z global dalam meter, lokal_x dan lokal_z relatif ke pusat file. Y ke atas, Z ke selatan. Gunakan raycast ke terrain untuk mencari tinggi. Titik POI belum mengidentifikasi posisi pintu atau arah fasad.
+reklame.csv berisi objek reklame atau tanda OSM. Nama objek tidak selalu sama dengan tulisan. inscription berisi teks jika tersedia. image hanya rujukan, cek lisensi terpisah.
+contoh-svg berisi mockup tipografi otomatis 1200 x 300 berdasarkan nama yang tercatat. Warna dan gaya rekaan, tanpa klaim logo, foto, arah atau desain asli. File ini terpisah dari GLB dan belum dipasang pada fasad. Kolom contoh menunjuk file relatif. Verifikasi kondisi terkini dan hak merek sebelum rilis.
+
+jalan.csv memuat satu titik per nama per bagian peta di tengah segmen terpanjang yang terpilih. Kolom osm adalah ID way. Lebar, lajur, batas kecepatan dan permukaan bisa berbeda di segmen lain. Simpan tanda desimal titik pada koordinat. Data jalan dan bangunan untuk permainan menyertakan atribut pilihan dan ID OSM dalam public/streets. Berkas local.osm.pbf menyimpan data sumber di wilayah ekstrak.

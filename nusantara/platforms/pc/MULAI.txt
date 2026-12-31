@@ -1,0 +1,8 @@
+LINTAS JAWA 0.9  /  MAGELANG – JOGJA
+Ekstrak ZIP, lalu jalankan Lintas-Jawa.exe di Windows 10 atau 11 x64.
+Aplikasi membuka game di browser bawaan lewat 127.0.0.1 di PC sendiri.
+Biarkan jendela konsol terbuka selama main. Tutup setelah selesai.
+Jika browser tidak terbuka, salin alamat dari konsol ke Chrome atau Edge terbaru.
+J untuk aktivitas, M untuk peta, Esc untuk grafis dan bantuan kontrol.
+Ini versi uji tanpa tanda tangan Windows. Gunakan edisi HTML sebagai alternatif.
+Peta © OpenStreetMap contributors (ODbL) dan elevasi SRTM.

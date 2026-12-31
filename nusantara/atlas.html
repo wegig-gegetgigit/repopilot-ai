@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="id">
+  <meta charset="utf-8" />
+  <link rel="icon" href="data:," />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Atlas 3D • Lintas Jawa</title>
+  <style>
+    body {
+      margin: 0;
+      background: #cde6ed;
+      font: 14px system-ui;
+      color: white;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+    }
+    header,
+    footer {
+      position: fixed;
+      left: 3%;
+      background: #112735f0;
+      padding: 14px;
+      border-radius: 14px;
+      max-width: 90%;
+    }
+    header {
+      top: 3%;
+      border-left: 4px solid #ffce51;
+    }
+    footer {
+      bottom: 3%;
+      font-size: 11px;
+    }
+    a {
+      color: #ffce51;
+    }
+    select {
+      max-width: 50vw;
+      padding: 6px;
+      border-radius: 6px;
+      font-weight: bold;
+      margin: 8px 0;
+    }
+    strong {
+      letter-spacing: 2px;
+      color: #ffce51;
+    }
+  </style>
+  <header>
+    <strong>LINTAS JAWA　/　ATLAS</strong><br />
+    <select aria-label="Lokasi"></select
+    >　<a href="./">Game</a>
+    <div id="status">Memuat peta…</div>
+  </header>
+  <footer>
+    Geser untuk memutar · Dua jari untuk geser & zoom<br />
+    <a href="https://www.openstreetmap.org/copyright"
+      >© OpenStreetMap contributors</a
+    >
+    ·
+    <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>
+  </footer>
+  <script type="module" src="./atlas.js"></script>
+</html>

@@ -145,6 +145,9 @@ export async function route(start, end) {
   return (await graph)(start, end);
 }
 export function advance(path, p) {
+  // Start and destination can snap to the same road point. Measure proximity
+  // even when there is no remaining segment, instead of repeatedly rerouting.
+  if (path.length === 1) return Math.hypot(p.x - path[0].x, p.z - path[0].z);
   let best = Infinity,
     head,
     index;

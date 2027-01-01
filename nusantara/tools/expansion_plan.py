@@ -55,6 +55,13 @@ def plan(manifest, route):
             point = tuple(manifest["places"][name])
         else:
             point = tuple(round(i) for i in project(lon, lat))
+            access = stop.get("access")
+            if access:
+                snapped = (access["x"], access["z"])
+                way = access["osm_way"]
+                if not isinstance(way, int) or way <= 0 or not all(math.isfinite(i) for i in snapped) or math.dist(point, snapped) > 100:
+                    raise ValueError("Access point must identify a nearby mapped road within 100 m")
+                point = snapped
             names[name] = list(point)
         points.append(point)
     selection = corridor(points, route.get("radius", 1))

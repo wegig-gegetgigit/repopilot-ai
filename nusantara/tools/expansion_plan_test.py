@@ -33,6 +33,13 @@ class ExpansionPlanTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "elevation"):
             plan(self.manifest, self.route)
 
+    def test_access_point_requires_nearby_road(self):
+        self.route["stops"][1]["access"] = dict(x=4002, z=5, osm_way=123)
+        self.assertEqual(plan(self.manifest, self.route)["places"]["New"], [4002, 5])
+        self.route["stops"][1]["access"]["x"] = 5000
+        with self.assertRaisesRegex(ValueError, "within 100 m"):
+            plan(self.manifest, self.route)
+
     def test_disconnected_extension_is_rejected(self):
         for stop in self.route["stops"]:
             stop["name"] += "x"

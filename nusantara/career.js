@@ -1,7 +1,16 @@
 import { photoStops } from "./downtown.js";
 const stops = new Set(photoStops.map((v) => v.name));
 // Persist completed transactions only. A reload never replays a mission reward.
-const jobs = ["sprint", "market", "visit", "harvest", "cargo", "ojek"];
+const jobs = [
+  "sprint",
+  "market",
+  "visit",
+  "harvest",
+  "cargo",
+  "ojek",
+  "errand",
+  "report",
+];
 const key = "lj-progress-v1";
 const count = (n, fallback = 0) =>
   Number.isSafeInteger(n) && n >= 0 ? n : fallback;

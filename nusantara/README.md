@@ -1,14 +1,21 @@
-# Lintas Jawa 0.11 · Magelang–Jogja
+# Lintas Jawa 0.12 · Magelang–Jogja
 
-**Unduh versi uji 0.11.0** · [Android](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-Android.apk) · [Windows x64](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-PC.zip) · [Browser offline](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Jelajah-Jawa.zip) · [SHA-256](unduh/SHA256SUMS.txt)
+**Unduh versi uji 0.12.0** · [Android](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-Android.apk) · [Windows x64](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-PC.zip) · [Browser offline](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Jelajah-Jawa.zip) · [SHA-256](unduh/SHA256SUMS.txt)
 
-Pilih satu paket. Untuk langsung main tanpa instalasi, ekstrak ZIP browser dan buka `Jelajah-Jawa.html`. Tekan **J** untuk mulai misi atau **M** untuk membuka peta.
+Pilih satu paket. Untuk langsung main tanpa instalasi, ekstrak ZIP browser dan buka `Jelajah-Jawa.html`. Tekan **J** untuk memilih satu dari delapan kegiatan atau **M** untuk membuka peta.
 
 Game WebGL 2 satu pemain. **Jelajah** menggunakan jaringan jalan, elevasi dan tapak bangunan dari Kabupaten Magelang, Kota Magelang, dan koridor ke Jogja. **Misi Jalan Pulang** memakai jalur rekaan pendek dengan tujuan pengantaran. Keduanya berjalan di browser modern yang mendukung WebGL 2. Jelajah juga memerlukan DecompressionStream (gzip).
 
 [Rekap perubahan dan pengujian](REKAP.md) · [Acuan visual](REFERENSI.md)
 
 **Paspor Foto** · Tekan **P** atau ketuk kamera di titik Ikon kota untuk mendapat cap. Setiap tempat memberi 1 XP sekali. Pilih **Lihat lokasi** untuk mencari cap yang belum terkumpul. Di browser dan PC, pilih **Unduh JPG**. Di APK Android, gunakan tangkapan layar perangkat.
+
+## Baru di 0.12
+
+- Lebar aspal disesuaikan pada 32.495 segmen. Sebagai contoh, di Jalan Alun-Alun Barat lebar dalam game berubah dari 6,8 m menjadi 8,1–8,6 m. Perubahan ini merupakan estimasi dari kelas jalan, arah, lajur dan jarak ke bangunan.
+- Profil pegunungan mengikuti elevasi SRTM dari posisi pemain di peta. Lihat [Sawah Sleman](screens/sawah-sleman.jpg) untuk mencoba.
+- Pejalan kaki berganti antara 12 profil dengan pakaian, alat kerja, sapaan dan petunjuk berbeda. Tekan **E** saat dekat lalu pilih **2** untuk mendengar kabar.
+- Tekan **J** untuk mencoba [Titipan Bu Ratih](screens/titipan.jpg) dan [Fotografer keliling](screens/liputan.jpg).
 
 ## HUD dan perjalanan ke Jogja
 
@@ -20,7 +27,7 @@ Tekan **M** atau ketuk radar di kanan atas. Pilih **Ikon kota**, pilih nama dari
 - Di [layar sentuh](screens/sentuh.jpg), tahan stik kiri untuk berjalan. Tahan tombol lari sambil bergerak untuk berlari. Saat [berkendara](screens/ojek.jpg), gunakan tombol gas dan rem. Tombol aksi lain muncul di dekat orang, kendaraan, rumah dan lapak.
 - Bar hijau menunjukkan stamina. Berlari terus menghabiskannya dalam 32 detik. Pemain akan berjalan hingga stamina pulih sekitar sepertiga. Balapan sprint bebas biaya stamina. Bar biru menunjukkan XP. Mulai dengan 1 XP, dapatkan 1 XP tiap menyelesaikan misi, mengunjungi kecamatan baru lewat peta, atau mendapat cap foto baru. Tiap 5 XP menaikkan level. Lihat rincian di Aktivitas.
 - Papan nama jalan mengambil nama ruas yang tersedia. Bentuk kanopi, kerai bambu, tenda, pilar dan dagangan merupakan interpretasi. [35 foto dan dasar penempatan bangunan](REFERENSI.md) menjelaskan rinciannya. Cakupan foto tidak merata, terutama di antara pusat kota.
-- Langit memakai tekstur 3072 × 1536. Aspal, genteng, rumput, dinding plester dan paving memakai tekstur 1024 × 1024. Perataan tepi aktif saat game dimuat dalam profil Seimbang atau Detail. Muat ulang sesudah mengganti profil untuk menerapkan pilihan ini.
+- Langit memakai tekstur 3072 × 1536. Profil Detail memakai aspal, genteng, dinding plester dan paving 2048 × 2048. Otomatis dan Seimbang juga memilih 2K di desktop dengan lebih dari empat inti logis dan memori yang dilaporkan minimal 8 GB atau tidak diketahui. Hemat dan Ringan memakai 1K. Menu grafis menampilkan resolusi tekstur aktif. Muat ulang untuk mengganti set tekstur. Perataan tepi aktif saat game dimuat dalam profil Seimbang atau Detail. Muat ulang sesudah mengganti profil untuk menerapkan pilihan ini.
 
 ## Pusat Kota Magelang
 
@@ -35,7 +42,7 @@ Buka **M → Ikon kota**, pilih lokasi, lalu **Kunjungi lokasi**. Tombol nama te
 - [Menara air](https://commons.wikimedia.org/wiki/File:Kompor_raksasa_magelang.jpg), [jalan Alun-Alun](https://commons.wikimedia.org/wiki/File:Jalan_alun_alun_magelang.jpg) dan [pertokoan](https://commons.wikimedia.org/wiki/File:Magelang_shopping_center.jpg) oleh Handy.darklord12 (2011) menjadi acuan untuk panel menara, lampu kembar, palem, gerbang air mancur, jendela lantai atas dan tepi jalan.
 - [Kabut di Kota Magelang](https://commons.wikimedia.org/wiki/File:Kabut_Di_Kota_Magelang.jpg) oleh SATELITBM (2022) memberi contoh kanopi dan suasana jalan. [Kelenteng Liong Hok Bio](https://commons.wikimedia.org/wiki/File:Klenteng-liong_hok_bio_magelang(1).jpg) oleh Pieselection77 (2023) menjadi acuan untuk lapisan atap, lampion dan pelataran.
 - Model dibuat lewat kode. Foto hanya dipakai untuk pengamatan. Tapak [kelenteng](https://www.openstreetmap.org/way/704560221) dan 13 muka bangunan di Kauman dan Jalan Pemuda mengacu pada data © OpenStreetMap contributors. ID bangunan dan sisi fasad ada di `downtown.js`.
-- Bentuk dan ukuran detail, letak beberapa ornamen, menara dan gerbang adalah perkiraan. Papan nama di 13 ruko itu rekaan. Lokasi baru menampilkan eksterior. Kondisi saat ini bisa berbeda dari foto. Tangkapan layar di atas diambil dari game dalam mode Seimbang pada 1152 × 648.
+- Bentuk dan ukuran detail, letak beberapa ornamen, menara dan gerbang adalah perkiraan. Papan nama di 13 ruko itu rekaan. Lokasi baru menampilkan eksterior. Kondisi saat ini bisa berbeda dari foto. Tangkapan layar di atas diambil dari game dalam mode Seimbang pada 1366 × 768.
 
 ## Pilihan perangkat
 
@@ -46,7 +53,10 @@ Buka **M → Ikon kota**, pilih lokasi, lalu **Kunjungi lokasi**. Tombol nama te
 
 ## Aktivitas baru
 
-Tekan **J** atau tombol bendera. Memilih kegiatan memindahkan pemain ke lokasi awal dan mengganti kegiatan yang sedang berjalan. Buka kembali menu itu untuk membatalkan. Pindah lewat peta juga membatalkan kegiatan.
+Tekan **J** atau tombol bendera. Memilih kegiatan memindahkan pemain ke lokasi awal dan mengganti kegiatan yang sedang berjalan. Buka kembali menu itu untuk membatalkan. Pindah lewat peta membatalkan kegiatan kecuali saat menjalankan Fotografer keliling.
+
+- **Titipan Bu Ratih** memberi Rp38.000. Berjalanlah di tengah lorong pasar. Ambil tiga makanan yang sudah dibayar dengan **B** atau tombol **Ambil** di depan lapak. Urutannya bebas. Bila semua sudah terkumpul sebelum 55 detik waktu simulasi habis, bonusnya Rp7.000. Kembali ke Bu Ratih di gerbang dan tekan **E**. Ada enam daftar belanja bergiliran.
+- **Fotografer keliling** memberi Rp65.000. Ambil tiga foto berurutan dengan **P** atau ikon kamera. Perhatikan waktu yang diminta dan arahkan kamera ke objek dari titik pandang. Gunakan tombol matahari untuk mengganti waktu. Pilih **M → Ikon kota → Kunjungi lokasi** untuk berpindah. Ada tiga rute bergiliran. Foto yang tidak memenuhi tugas tetap dapat menghasilkan cap paspor biasa.
 
 - **Ojek Sleman** memberi Rp32.000. Ikuti garis biru, berhenti dalam 6 m dari titik jemput dan tunggu sampai penumpang naik. Berhenti lagi dalam 10 m dari titik turun dan tunggu sampai penumpang turun.
 - **Sprint Alun-Alun** membawa pemain melalui enam titik dalam 22 detik. Gunakan Shift atau tombol Lari.
@@ -102,7 +112,7 @@ Tekan **J** atau tombol bendera. Memilih kegiatan memindahkan pemain ke lokasi a
 
 Paket Android dan Windows dibuat di Linux setelah build web dengan `npm run ports`. Pasang Go, zip, Python 3.12, JDK 17+, Android SDK platform 35 dan build-tools 35.0.0. Atur BUILD_TOOLS ke direktori build-tools/35.0.0 dan ANDROID_JAR ke platforms/android-35/android.jar. Skrip membuat kunci uji lokal di ~/.local/share/lintas-jawa jika XDG_DATA_HOME tidak disetel. Kunci uji ini hanya untuk pengembangan. Simpan kunci yang sama untuk memasang versi uji berikutnya tanpa menghapus aplikasi.
 
-Jalankan `npm ci`, lalu `npm run dev` di nusantara dengan Node 22.12+ dan npm. `npm run build` membuat versi HTTP di dist serta kedua file HTML mandiri. Sajikan dist di server statis. Untuk membuat ulang data jalan dari berkas yang disertakan, pasang `pip install -r tools/requirements.txt` di lingkungan virtual Python 3.12 lalu jalankan `python tools/streets.py public/data/local.osm.pbf public/data/semua.csv`, `python tools/roads.py`, `python tools/corridors.py`, lalu `python tools/rice.py` sebelum build. Jalankan corridors.py hanya setelah membuat ulang petak asli dengan streets.py. Skrip ini menimpa petak permainan dan membuat graph GPS baru.
+Jalankan `npm ci`, lalu `npm run dev` di nusantara dengan Node 22.12+ dan npm. `npm run build` membuat versi HTTP di dist serta kedua file HTML mandiri. Sajikan dist di server statis. Untuk membuat ulang data jalan dari berkas yang disertakan, pasang `pip install -r tools/requirements.txt` di lingkungan virtual Python 3.12 lalu jalankan `python tools/streets.py public/data/local.osm.pbf public/data/semua.csv`, `python tools/roads.py`, `python tools/corridors.py`, `python tools/rice.py`, lalu `python tools/landscape.py /lokasi/h.gz` dengan berkas elevasi S08E110 terkompresi sebelum build. Jalankan corridors.py hanya setelah membuat ulang petak asli dengan streets.py. Skrip ini menimpa petak permainan dan membuat graph GPS baru.
 
 Peta region.webp dirender dari OSM dan SRTM memakai tools/overview.py. Tekstur CC0 [Poly Haven](https://polyhaven.com/license) dikonversi ke WebP. Lihat nama aset di public/art dan pola URL https://polyhaven.com/a/asphalt_02. Tekstur facades.webp merupakan ilustrasi buatan AI. Model jalan dan karakter dibuat lewat kode. Three.js memakai lisensi MIT, lihat node_modules/three/LICENSE.
 
@@ -144,6 +154,9 @@ cp "$work/local.osm.pbf" public/data/local.osm.pbf
 python public/data/exportpoi.py.txt
 python tools/streets.py "$work/local.osm.pbf" public/data/semua.csv
 python tools/roads.py
+python tools/corridors.py
+python tools/rice.py
+python tools/landscape.py "$work/h.gz"
 python tools/overview.py
 npm test
 npm run build

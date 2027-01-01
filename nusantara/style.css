@@ -1493,7 +1493,12 @@ aside.card {
   }
 }
 
-/* Leave room for the conversation choices, including short landscape screens. */
+/* Focus on dialogue while the player chooses an answer. Other nearby actions
+   return immediately after a reply or when the conversation ends. */
+#replies:not([hidden]) ~ #actions {
+  display: none;
+}
+
 @media (max-height: 365px) {
   #replies {
     bottom: 3%;
@@ -1504,15 +1509,8 @@ aside.card {
     padding: 0.72em;
     font-size: 11px;
   }
-  #replies:not([hidden]) ~ #actions {
-    bottom: 20%;
-    right: calc(var(--orb) * 2.8);
-  }
   #replies:not([hidden]) ~ #msg {
     bottom: 49%;
-  }
-  #replies:not([hidden]) ~ #actions #speak {
-    display: none;
   }
 }
 @media (max-width: 650px) and (orientation: landscape) {

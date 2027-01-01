@@ -51,12 +51,15 @@ export function contains(x, z, ring) {
   return inside;
 }
 export async function openMap() {
-  const [manifest, places, roads] = await Promise.all([
+  const [manifest, places, roads, sections, heights] = await Promise.all([
     globalThis.lintasManifest ||
       fetch("./map/index.json").then((r) => r.json()),
     readData("places"),
     readData("roads"),
+    readData("sections"),
+    readData("relief", true),
   ]);
+  const relief = new Int16Array(heights);
   const ids = new Set(manifest.tiles.map((t) => key(t.x, t.z)));
   for (const p of places) {
     p.x = Number(p.x);
@@ -75,10 +78,15 @@ export async function openMap() {
         if (!cache.has(id))
           cache.set(
             id,
-            readData(id).catch((err) => {
-              cache.delete(id);
-              throw err;
-            }),
+            readData(id)
+              .then((tile) => {
+                applySections(tile, sections[id]);
+                return tile;
+              })
+              .catch((err) => {
+                cache.delete(id);
+                throw err;
+              }),
           );
         tiles.set(id, await cache.get(id));
       }),
@@ -130,6 +138,7 @@ export async function openMap() {
     }
     return {
       lines,
+      relief,
       buildings,
       objects,
       areas: [...areas.values()],
@@ -139,4 +148,14 @@ export async function openMap() {
     };
   }
   return { manifest, places, roads, load };
+}
+
+// Each entry carries the original OSM way ID so a stale patch cannot silently
+// modify a different street after a data refresh.
+export function applySections(tile, sections = []) {
+  for (const [i, osm, w] of sections) {
+    const l = tile.lines[i];
+    if (l?.[4] === "road" && l[10] === osm && w > l[5] && !l[9]?.width)
+      l[5] = w;
+  }
 }

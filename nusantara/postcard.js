@@ -9,10 +9,12 @@ export function postcard({
   progress,
   subject,
   contact,
+  shadow,
   beacon,
   arrows,
   notify,
   updateRank,
+  brief,
 }) {
   const preview = $("postcard"),
     card = $("print"),
@@ -38,7 +40,7 @@ export function postcard({
   return function capture(x, z, night, ride) {
     const stop = photoStop(x, z);
     const title = stop?.name || $("place").textContent;
-    const hidden = [beacon, ...(!ride ? [subject, contact] : [])];
+    const hidden = [beacon, ...(!ride ? [subject, contact, shadow] : [])];
     const previous = hidden.map((m) => m.visible);
     try {
       for (const o of hidden) o.visible = false;
@@ -108,6 +110,8 @@ export function postcard({
       $("stampInfo").textContent = stop
         ? stop.name
         : "Dekati titik Ikon kota hingga 12 m untuk mendapat cap.";
+      const feedback = brief(stop, night);
+      if (feedback) $("stampInfo").textContent = feedback;
       preview.showModal();
     } catch {
       notify("Foto gagal diambil. Coba lagi dalam mode Ringan.");

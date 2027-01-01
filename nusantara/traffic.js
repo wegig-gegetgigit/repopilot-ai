@@ -1,3 +1,4 @@
+import { castIndex } from "./residents.js";
 import { routes, delta, lanePoint, reverse } from "./mobility.js";
 import { occupied, touches } from "./collision.js";
 
@@ -22,7 +23,7 @@ function closestFirst(graph, x, z, minimum) {
 }
 export function traffic(world) {
   const all = [
-    ...world.walkers.map((actor, i) => ({
+    ...world.walkers.slice(0, 8).map((actor, i) => ({
       actor,
       o: actor.body,
       walk: true,
@@ -39,6 +40,7 @@ export function traffic(world) {
     age = 0,
     alun;
   world.resetCrowd = () => {
+    for (const w of world.walkers) w.body.visible = false;
     for (const m of all) {
       m.route = null;
       m.o.visible = false;
@@ -65,9 +67,15 @@ export function traffic(world) {
   function overlaps(m, x, z, yaw, player, gap = 0) {
     const collision = (a, b, r) =>
       world.blocked(a, b, r) ||
+      (world.errand &&
+        distance({ x: a, z: b }, world.errand.client) < r + 0.32) ||
       world.playParked(a, b, r) ||
       all.some(
-        (n) => n !== m && n.o.visible && touches(n.o, n.kind, a, b, r + gap),
+        (n) =>
+          n !== m &&
+          n.route &&
+          n.o.visible &&
+          touches(n.o, n.kind, a, b, r + gap),
       ) ||
       occupied(
         player.x,
@@ -79,7 +87,20 @@ export function traffic(world) {
     return occupied(x, z, yaw, m.kind, collision);
   }
   function spawn(m, player) {
-    const { walk, i, o, first } = m;
+    const { walk, i, first } = m;
+    if (walk && world.walkers.length >= 12) {
+      const start = castIndex(i, world.cx, world.cz, m.cycle);
+      for (let j = 0; j < 12; j++) {
+        const actor = world.walkers[(start + j) % 12];
+        if (actor.body.visible) continue;
+        m.actor = actor;
+        m.o = actor.body;
+        actor.gesture = actor.point = actor.flinch = actor.flee = 0;
+        actor.running = false;
+        break;
+      }
+    }
+    const o = m.o;
     const pool = walk
       ? world.eventLane && alun
         ? walks.slice(2)
@@ -112,6 +133,8 @@ export function traffic(world) {
           : 5.4 + (i % 4) * 0.75;
       m.vel = m.speed;
       m.wait = 0;
+      m.pauseAt = age + 5 + i * 1.7;
+      m.blend = 0;
       m.stuck = 0;
       m.first = false;
       m.cycle++;
@@ -140,12 +163,12 @@ export function traffic(world) {
   world.animate = (dt, a, b, impact, player, brake) => {
     age += dt;
     for (const m of all) {
-      const { o, walk, actor, i, kind } = m;
+      let { o, walk, actor, i, kind } = m;
       if (
         o.userData.claimed ||
         (low && i >= (world.map.eco ? (walk ? 3 : 4) : walk ? 4 : 5))
       ) {
-        o.visible = false;
+        if (!walk || m.route) o.visible = false;
         m.route = null;
         continue;
       }
@@ -154,6 +177,7 @@ export function traffic(world) {
         if (m.sleep <= 0) {
           m.ended = false;
           spawn(m, player);
+          ({ o, actor } = m);
         }
         if (!m.route) continue;
       }
@@ -203,6 +227,16 @@ export function traffic(world) {
         }
         actor.flee -= dt;
         if (actor.flee <= 0) actor.running = false;
+      }
+      if (
+        walk &&
+        !actor.running &&
+        age > m.pauseAt &&
+        d > 3.8 &&
+        m.route.width > 0
+      ) {
+        m.pauseAt = age + 13 + (i % 4) * 3;
+        m.wait = 1.8 + (i % 3) * 0.54;
       }
       m.wait = Math.max(0, m.wait - dt);
       let target = lanePoint(m.route, 1, offset(m.route, m.side, walk));
@@ -287,14 +321,21 @@ export function traffic(world) {
         const look =
           m.vel < 0.2 && d < 4 ? Math.atan2(m.x - a, m.z - b) : m.yaw;
         o.rotation.y += delta(m.yaw, look) * 0.32;
+        m.blend = approach(
+          m.blend,
+          Math.min(actor.running ? 1 : 0.76, m.vel * 0.48),
+          10,
+          dt,
+        );
+        const pause = m.wait > 0 && !actor.running;
         actor.pose(
           m.phase,
-          Math.min(actor.running ? 1 : 0.76, m.vel * 0.48),
+          m.blend,
           false,
           0,
           1,
-          "",
-          0,
+          pause ? (i % 2 ? "reach" : "wave") : "",
+          pause ? 0.44 * Math.min(1, m.wait * 3) * (1 - m.blend) : 0,
           age + i * 1.17,
         );
       }

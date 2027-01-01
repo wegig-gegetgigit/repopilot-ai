@@ -1,3 +1,5 @@
+import { silhouette } from "./silhouette.js";
+import { shopping, assignment } from "./commissions.js";
 import { postcard } from "./postcard.js";
 import { viewpoints, corridor } from "./downtown.js";
 import { career, journeyScore } from "./career.js";
@@ -12,7 +14,7 @@ import { activities } from "./play.js";
 import { createReactions } from "./impact.js";
 import { BX, BZ, BASE, extent, deck } from "./borobudur.js";
 import * as T from "three";
-import { sky, paint, wet } from "./kit.js";
+import { sky, paint, wet, hd, useHD } from "./kit.js";
 import { person, scooter } from "./people.js";
 import { buildWorld, bend, slope, pavement } from "./world.js";
 import { streetWorld } from "./streets.js";
@@ -96,7 +98,13 @@ function resize() {
 function showMetrics() {
   const { width, height } = gl.domElement;
   $("metrics").textContent =
-    width + " × " + height + " px" + (fps ? "   /   " + fps + " FPS" : "");
+    width +
+    " × " +
+    height +
+    " px" +
+    (fps ? " · " + fps + " FPS" : "") +
+    (hd ? " · Tekstur 2K" : " · Tekstur 1K") +
+    (hd !== useHD(preference) ? " · Muat ulang untuk ganti tekstur" : "");
 }
 onresize = resize;
 resize();
@@ -123,7 +131,7 @@ try {
 } catch {}
 const progress = career(storage);
 const play = geo ? activities(scene, world, message, progress) : null;
-let passenger;
+let passenger, customer;
 document.body.classList.toggle("geo", geo);
 if (geo) {
   $("reset").textContent = "Kembali ke Magelang";
@@ -160,7 +168,9 @@ let mapDB,
   mapBusy = false,
   retryAt = 0;
 const guideRoad = geo ? guidance(scene) : null;
-const navigation = geo ? navigatorUI(world, teleport, message, progress) : null;
+const navigation = geo
+  ? navigatorUI(world, (...args) => teleport(...args, true), message, progress)
+  : null;
 let inside = false,
   room,
   door,
@@ -211,6 +221,11 @@ function finish(success = false) {
     play.reward(job);
     updateRank();
   }
+  if (job?.kind === "errand") {
+    world.errand = null;
+    customer.body.visible = false;
+  }
+  if (job?.kind === "report") navigation.guide(null);
   if (job?.kind === "ojek") {
     passenger.reset();
     navigation.guide(null);
@@ -246,7 +261,27 @@ function visitHouse() {
     lastShadow = Infinity;
   }
 }
+function deliver() {
+  if (
+    job?.kind !== "errand" ||
+    ride ||
+    inside ||
+    loading ||
+    job.items.size ||
+    play.wanted ||
+    Math.hypot(x - job.client.x, z - job.client.z) > 2.5
+  )
+    return false;
+  const bonus = job.pay > 38000;
+  finish(true);
+  message(
+    "Bu Ratih · Matur nuwun! " +
+      (bonus ? "+Rp45.000 termasuk bonus" : "+Rp38.000"),
+  );
+  return true;
+}
 function speak() {
+  if (deliver()) return;
   if (!inside) return farmAction() || play?.talk();
   const text = room.talk();
   if (job?.kind === "visit") {
@@ -298,7 +333,7 @@ function reply(n) {
 $("reply1").onclick = () => reply(1);
 $("reply2").onclick = () => reply(2);
 $("punch").onclick = punch;
-$("gather").onclick = farmAction;
+$("gather").onclick = () => deliver() || farmAction();
 $("house").onclick = visitHouse;
 $("jobs").onclick = () => {
   if (!mapDB || loading || inside || !panel.hidden) return;
@@ -325,20 +360,42 @@ for (const button of document.querySelectorAll("[data-job]"))
     navigation.guide(null);
     const home = kind === "visit";
     const start = point(15);
-    const ok = await (kind === "ojek"
-      ? teleport(start.x, start.z, "Sawah Sleman", 366974350)
-      : kind === "harvest"
-        ? teleport(-7988.35, 11990.35, "Sawah Magelang", 699641837)
-        : home
-          ? teleport(-1870.9, 2737.45, "Rumah", 702365415)
-          : teleport(0, 0, "Magelang"));
+    const brief =
+      kind === "report" ? assignment(progress.completed.report) : null;
+    const ok = await (brief
+      ? teleport(brief.shots[0].x, brief.shots[0].z, brief.shots[0].name)
+      : kind === "errand"
+        ? teleport(-24, 34, "Pasar Alun-Alun")
+        : kind === "ojek"
+          ? teleport(start.x, start.z, "Sawah Sleman", 366974350)
+          : kind === "harvest"
+            ? teleport(-7988.35, 11990.35, "Sawah Magelang", 699641837)
+            : home
+              ? teleport(-1870.9, 2737.45, "Rumah", 702365415)
+              : teleport(0, 0, "Magelang"));
     if (!ok) return;
     if (kind === "sprint" || kind === "market") {
       x = -31.55;
       z = 52;
       world.eventLane = true;
     }
-    if (kind === "ojek") {
+    if (brief) {
+      job = brief;
+      message(
+        "Redaksi · Potret tiga lokasi sesuai waktu. Buka M untuk berpindah.",
+      );
+    } else if (kind === "errand") {
+      if (!customer) {
+        customer = person(scene, 0xb39062, 27);
+        customer.body.traverse((o) => (o.castShadow = false));
+      }
+      job = world.errand = shopping(
+        world.map.stalls,
+        progress.completed.errand,
+      );
+      world.eventLane = true;
+      message("Bu Ratih · Sudah saya bayar. Ambil di tiga lapak, ya!");
+    } else if (kind === "ojek") {
       passenger ??= ojek(person(scene, 0xad622e, 5));
       passenger.reset();
       mode(true);
@@ -429,6 +486,90 @@ function updateJob(dt) {
     if ($("gather").textContent !== label) $("gather").textContent = label;
   }
   if (!job) return;
+  if (job.kind === "report") {
+    const target = job.shots[0],
+      dist = Math.hypot(x - target.x, z - target.z);
+    const ready = dist <= 12;
+    const hint = !ready
+      ? "M · Ikon kota"
+      : night !== target.night
+        ? "Ubah waktu"
+        : Math.cos(yaw - target.yaw) < 0.79
+          ? "Putar kamera"
+          : "P · Potret";
+    activity(
+      4 -
+        job.shots.length +
+        "/3 · " +
+        target.name +
+        " · " +
+        (target.night ? "malam" : "siang") +
+        " · " +
+        hint,
+    );
+    beacon.visible = dist < 90 && !ready;
+    if (beacon.visible)
+      beacon.position.set(
+        target.x,
+        world.map.height(target.x, target.z) + 0.1,
+        target.z,
+      );
+    return;
+  }
+  if (job.kind === "errand") {
+    job.advance(dt);
+    const { client, items } = job;
+    const d = Math.hypot(x - client.x, z - client.z);
+    customer.body.visible = d < 54;
+    if (customer.body.visible) {
+      customer.body.position.set(
+        client.x,
+        world.map.height(client.x, client.z),
+        client.z,
+      );
+      customer.body.rotation.y = Math.atan2(client.x - x, client.z - z);
+      customer.pose(
+        clock * 4,
+        0,
+        false,
+        0,
+        1,
+        "wave",
+        d < 5 ? 0.83 : 0.24,
+        clock,
+      );
+    }
+    const target = job.closest(x, z, world.map.stalls) ?? client;
+    const dir = Math.atan2(target.x - x, z - target.z) + yaw;
+    const pointer = "↑↗→↘↓↙←↖"[(Math.round((dir * 4) / Math.PI) + 8) % 8];
+    const time = job.time > 0 ? " · " + Math.ceil(job.time) + " dtk bonus" : "";
+    activity(
+      items.size
+        ? 3 -
+            items.size +
+            "/3 · " +
+            [...items].join(" · ") +
+            time +
+            " " +
+            pointer
+        : "Bu Ratih · Serahkan di gerbang " + pointer,
+    );
+    beacon.visible = d < 69;
+    if (beacon.visible) {
+      beacon.position.set(
+        target.x,
+        world.map.height(target.x, target.z) + 0.1,
+        target.z,
+      );
+      arrow.position.y = 1.59 + 0.09 * Math.sin(clock * 4);
+      arrow.rotation.y = clock * 2;
+    }
+    if (!items.size && !ride && !play.wanted && d <= 2.5) {
+      $("gather").hidden = false;
+      $("gather").textContent = "E  Serahkan titipan";
+    }
+    return;
+  }
   if (job.kind === "ojek") {
     const result = passenger.update({
       x,
@@ -551,9 +692,9 @@ function updateJob(dt) {
   }
 }
 
-async function teleport(a, b, name, osm) {
+async function teleport(a, b, name, osm, mapJump = false) {
   if (!mapDB) return;
-  finish();
+  if (!mapJump || job?.kind !== "report") finish();
   door = null;
   const token = ++generation;
   tilt = 0;
@@ -725,10 +866,11 @@ const shades = (play?.shadows || []).map(({ o, kind }) => {
   scene.add(shade);
   return { o, shade };
 });
-const hero = person(scene, 0xbcae73),
+const hero = person(scene, 0x818462),
   bike = scooter(scene, 0x343637);
 for (const mob of [hero.body, bike, ...world.traffic.map((v) => v.o)])
   mob.traverse((m) => (m.castShadow = false));
+const silhouetteFx = silhouette(scene, hero);
 let lastShadow = Infinity;
 T.DefaultLoadingManager.onLoad = () => {
   lastShadow = Infinity;
@@ -736,7 +878,8 @@ T.DefaultLoadingManager.onLoad = () => {
 function quality() {
   slowFrames = 0;
   gl.shadowMap.enabled = !eco;
-  gl.shadowMap.type = low ? T.BasicShadowMap : T.PCFShadowMap;
+  gl.shadowMap.type =
+    profile === "low" || eco ? T.BasicShadowMap : T.PCFShadowMap;
   sun.shadow.bias = low ? -0.0011 : -0.00053;
   sun.shadow.normalBias = low ? 0.065 : 0.04;
   const r = low ? 25 : 33;
@@ -748,7 +891,9 @@ function quality() {
     far: 160,
   });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.setScalar(low ? 768 : 2048);
+  sun.shadow.mapSize.setScalar(
+    profile === "balanced" ? 1536 : low ? 768 : 2048,
+  );
   sun.shadow.map?.dispose();
   sun.shadow.map = null;
   lastShadow = Infinity;
@@ -1062,10 +1207,17 @@ if (geo) {
     progress,
     subject: hero.body,
     contact,
+    shadow: silhouetteFx.mesh,
     beacon,
     arrows: guideRoad,
     notify: message,
     updateRank,
+    brief(stop, dark) {
+      if (job?.kind !== "report") return;
+      const text = job.shoot(stop, dark, yaw);
+      if (!job.shots.length) finish(true);
+      return text;
+    },
   });
   $("camera").onclick = () => {
     if (
@@ -1264,6 +1416,9 @@ function move(dt) {
       if (
         world.blocked(a, b, r) ||
         Math.hypot(a - farmer[0], b - farmer[1]) < r + 0.3 ||
+        (world.errand &&
+          Math.hypot(a - world.errand.client.x, b - world.errand.client.z) <
+            r + 0.32) ||
         (job?.kind === "ojek" && passenger.blocked(a, b, r)) ||
         play.parked(a, b, r) ||
         (ride && extent(a, b) < 68) ||
@@ -1440,11 +1595,15 @@ function move(dt) {
   const cameraHeight = stairs
     ? Math.max(eye + 1.48, ground + 0.36)
     : Math.max(ground - 0.14, eye) +
-      (van ? 3.32 : ride ? 2.12 : 1.57) +
+      (van ? 3.32 : ride ? 2.12 : 1.68) +
       Math.max(0, -tilt * r);
   shoulder = damp(
     shoulder,
-    !ride && (play?.nearby || job?.kind === "harvest") ? 0.98 : 0,
+    !ride && (play?.nearby || job?.kind === "harvest")
+      ? 0.98
+      : geo && !ride && !panorama
+        ? 0.32
+        : 0,
     6,
     dt,
   );
@@ -1524,11 +1683,16 @@ function move(dt) {
     lastShadow = z;
   }
   if (geo) {
+    silhouetteFx.update(
+      world.map.height,
+      clock,
+      !eco && !night && !visiting && !ride && hero.body.visible,
+    );
     world.horizon.position.copy(p);
     if (panorama) world.horizon.position.set(BX, BASE, BZ);
     if (!night) {
-      ambient.intensity = visiting ? 1.36 : 1.58;
-      sun.intensity = visiting ? 3.48 : 3.05;
+      ambient.intensity = visiting ? 1.36 : 1.37;
+      sun.intensity = visiting ? 3.48 : 3.43;
     }
     world.horizon.visible = !night;
     world.animate(dt, x, z, impact, player, brake);

@@ -1,3 +1,4 @@
+import { residents } from "./residents.js";
 import { strikes, inReach } from "./encounters.js";
 import { car, names } from "./cars.js";
 import { person, scooter, angkot } from "./people.js";
@@ -9,13 +10,6 @@ const $ = (id) => document.getElementById(id);
 const distance = (x, z, p) => Math.hypot(x - p.x, z - p.z);
 const rupiah = (n) => "Rp" + n.toLocaleString("id-ID");
 const label = (v) => names[v.model] || (v.kind === "van" ? "angkot" : "motor");
-const lines = [
-  "Monggo, Mas. Hati-hati di jalan.",
-  "Mau cari tempat makan? Coba buka peta.",
-  "Angkotnya suka berhenti di sebelah sana.",
-  "Sugeng rawuh! Lagi jalan-jalan, ya?",
-];
-
 export function activities(scene, world, message, progress) {
   const vendors = [
     0x976044, 0x568075, 0xc49967, 0x715680, 0x9c4239, 0x80814e, 0x984523,
@@ -47,7 +41,6 @@ export function activities(scene, world, message, progress) {
     duration = 0,
     delay = 0,
     age = 0,
-    turn = 0,
     chat = 0;
   let district = "",
     level = 0,
@@ -111,6 +104,8 @@ export function activities(scene, world, message, progress) {
           b = road.z - offset * Math.sin(dir) - f * Math.cos(dir);
         if (
           Math.hypot(x - u, z - b) < (van ? 3 : 1.55) ||
+          Math.hypot(u - 16481.68, b - 33834.2) < 32 ||
+          (van && Math.hypot(u - 16348, b - 34955) < 24) ||
           occupied(
             u,
             b,
@@ -140,6 +135,20 @@ export function activities(scene, world, message, progress) {
   let stall = null;
   function order() {
     if (!stall) return;
+    if (world.errand) {
+      if (alert) return message("Tunggu sampai pengejaran selesai");
+      if (!world.errand.collect(stall.name))
+        return message("Lapak ini tidak ada di sisa daftar.");
+      stall.greeting = chat = 1.5;
+      message(
+        stall.name +
+          " sudah dibungkus · " +
+          (world.errand.items.size
+            ? "Sudah dibayar Bu Ratih"
+            : "Kembali ke gerbang pasar"),
+      );
+      return;
+    }
     if (cash < stall.price) {
       message(stall.name + " · " + rupiah(stall.price) + " · " + stall.menu);
     } else {
@@ -227,6 +236,7 @@ export function activities(scene, world, message, progress) {
       world.vehicles.some(
         (v) => v.o.visible && touches(v.o, v.kind, a, b, r),
       ) ||
+      (world.errand && distance(x, z, world.errand.client) < r + 0.32) ||
       world.walkers.some(
         (w) => w.body.visible && touches(w.body, "walk", a, b, r),
       )
@@ -253,16 +263,6 @@ export function activities(scene, world, message, progress) {
   const fists = strikes();
   let partner = null,
     chatTime = 0;
-  const locals = [
-    "Bayu",
-    "Dewi",
-    "Raka",
-    "Wulan",
-    "Bagas",
-    "Laras",
-    "Dani",
-    "Rini",
-  ];
   // A relationship is local to a pedestrian slot in this neighbourhood.
   const memory = new Map();
   function profile(w) {
@@ -271,7 +271,10 @@ export function activities(scene, world, message, progress) {
       memory.set(key, {
         visits: 0,
         upset: false,
-        name: locals[world.walkers.indexOf(w) % locals.length],
+        name: residents[w.resident][0],
+        role: residents[w.resident][1],
+        hello: residents[w.resident][2],
+        tip: residents[w.resident][3],
       });
     return memory.get(key);
   }
@@ -292,13 +295,13 @@ export function activities(scene, world, message, progress) {
       ? "Jangan dekati saya lagi!"
       : f.visits
         ? "Eh, ketemu lagi! Mau cari apa?"
-        : lines[turn++ % lines.length];
+        : f.hello;
     f.visits++;
     $("replies").hidden = false;
     $("localName").textContent = f.name;
     $("reply1").textContent = w.alarmed ? "1  Minta maaf" : "1  Tanya arah";
     $("reply2").textContent = w.alarmed ? "2  Mundur" : "2  Kabar sekitar";
-    message(f.name + "  ·  " + line);
+    message(f.role + "  ·  " + line);
   }
   function answer(n) {
     if (!partner || partner !== personNear) return;
@@ -341,14 +344,16 @@ export function activities(scene, world, message, progress) {
     }
     const news = alert
       ? "Tadi saya lihat polisi nyari kamu."
-      : world.map.stalls.length
-        ? "Di pasar ada " +
-          world.map.stalls[world.walkers.indexOf(w) % world.map.stalls.length]
-            .name +
-          ". Coba mampir."
-        : places[0]
-          ? "Biasanya orang sini ketemu di " + places[0].name + "."
-          : "Coba cek lowongan antar paket ke Artos.";
+      : f.visits % 2
+        ? f.tip
+        : world.map.stalls.length
+          ? "Di pasar ada " +
+            world.map.stalls[world.walkers.indexOf(w) % world.map.stalls.length]
+              .name +
+            ". Coba mampir."
+          : places[0]
+            ? "Biasanya orang sini ketemu di " + places[0].name + "."
+            : "Coba cek lowongan antar paket ke Artos.";
     message(f.name + "  ·  " + news);
   }
   function punch() {
@@ -447,17 +452,23 @@ export function activities(scene, world, message, progress) {
     const onFoot = !panorama && !ride && extent(x, z) > 75;
     stall = onFoot
       ? world.map.stalls
-          .filter((v) => distance(x, z, v) < 2.75 && Math.abs(z - 34) < 2.38)
+          .filter(
+            (v) =>
+              (!world.errand || world.errand.items.has(v.name)) &&
+              distance(x, z, v) < 2.75 &&
+              Math.abs(z - 34) < 2.38,
+          )
           .sort((a, b) => distance(x, z, a) - distance(x, z, b))[0]
       : null;
     $("buy").hidden = !stall;
     if (stall) {
-      const label =
-        "B  " +
-        (cash >= stall.price ? "Beli " : "Menu ") +
-        stall.name +
-        " · " +
-        rupiah(stall.price);
+      const label = world.errand
+        ? "B  Ambil " + stall.name
+        : "B  " +
+          (cash >= stall.price ? "Beli " : "Menu ") +
+          stall.name +
+          " · " +
+          rupiah(stall.price);
       if ($("buy").textContent !== label) $("buy").textContent = label;
     }
     const next = onFoot

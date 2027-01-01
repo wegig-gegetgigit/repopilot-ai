@@ -67,3 +67,10 @@ Model 3D dan posisi objek menggunakan koordinat lokal peta di `public/streets`. 
 - [Inna Garuda 001.JPG](<https://commons.wikimedia.org/wiki/File:Inna_Garuda_001.JPG>)
 - [East entrance of Tugu Yogyakarta Train Station (2).jpg](<https://commons.wikimedia.org/wiki/File:East_entrance_of_Tugu_Yogyakarta_Train_Station_(2).jpg>)
 - [Teras Belakang (Timur) Pasar Tradisional Beringharjo (difoto 29 September 2024).jpg](<https://commons.wikimedia.org/wiki/File:Teras_Belakang_(Timur)_Pasar_Tradisional_Beringharjo_(difoto_29_September_2024).jpg>)
+
+## Penyesuaian 0.12
+
+- [Toko Murah](https://www.openstreetmap.org/way/170846771) dan [gedung di sisi tenggara Tugu](https://www.openstreetmap.org/way/121520353) memakai tapak OSM. Bingkai, kisi, warna dinding, profil lis dan tinggi ruko merupakan interpretasi dari konteks jalan pada foto Tugu di atas.
+- Aset [aspal](https://polyhaven.com/a/asphalt_02), [genteng](https://polyhaven.com/a/clay_roof_tiles_02), [paving](https://polyhaven.com/a/concrete_pavers_02) dan [plester](https://polyhaven.com/a/worn_plaster_wall) dari Poly Haven (CC0) menggunakan peta warna 2K dalam WebP untuk profil yang mendukungnya.
+- [SRTM S08E110](https://s3.amazonaws.com/elevation-tiles-prod/skadi/S08/S08E110.hgt.gz) dari AWS Terrain Tiles, sumber NASA/USGS. Untuk latar jauh, skrip mengambil sampel tiap enam detik busur. Bentuk gunung diproyeksikan ke cincin berlapis dengan tinggi tampak dikalikan 1,28. Warna dan efek kabut artistik. Cakupan latar berhenti di tepi petak elevasi.
+- [Data jalan dan bangunan](https://www.openstreetmap.org/copyright) © OpenStreetMap contributors, ODbL. Berkas `public/streets/sections.bin` adalah daftar perubahan lebar dalam game per petak, indeks segmen dan ID way. Konversi mengabaikan ruas dengan tag lebar eksplisit untuk perubahan tambahan ini. Versi sebelumnya sudah memakai lebar minimum di beberapa kelas jalan. Estimasi hanya memengaruhi permainan.

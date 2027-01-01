@@ -1,61 +1,51 @@
-# Lintas Jawa 0.11.0 · Catatan versi uji
+# Lintas Jawa 0.12.0 · Magelang–Jogja
 
-[Unduhan dan panduan](README.md) · [Acuan visual](REFERENSI.md) · [Paket game](unduh/) · [Checksum SHA-256](unduh/SHA256SUMS.txt)
+[Unduh dan mainkan](README.md) · [Aset, sumber dan foto acuan](REFERENSI.md) · [Paket](unduh/) · [SHA-256](unduh/SHA256SUMS.txt)
 
-![Alun-Alun Magelang di game](screens/alun-alun.jpg)
+![Alun-Alun Barat dalam mode Seimbang](screens/alun-alun.jpg)
 
-## Coba perjalanan pertama
+## Apa yang berubah sejak 0.11
 
-1. Ekstrak ZIP Windows x64 dan jalankan `Lintas-Jawa.exe`. Biarkan konsol terbuka selama bermain. Untuk main tanpa peluncur, ekstrak ZIP browser dan buka `Jelajah-Jawa.html` di Chrome atau Edge terbaru.
-2. Tekan **M** atau ketuk radar, buka **Ikon kota**, lalu pilih **Tugu Jogja**. Pilih **Kunjungi lokasi** untuk langsung ke sana. **Tandai tujuan** memasang rute dari posisi sekarang.
-3. Tekan **P** atau ketuk kamera. Foto dalam radius 12 m dari titik pandang memberi satu cap dan 1 XP saat pertama kali diambil. **Lihat lokasi** membuka daftar untuk mencari cap berikutnya. Foto di luar titik pandang juga bisa diambil.
-4. Pilih **Unduh JPG** di browser atau PC. Di aplikasi Android, gunakan tangkapan layar perangkat. Game menyimpan progres di penyimpanan lokal. Simpan sendiri foto yang ingin disimpan sebelum menutup pratinjau.
-5. Tekan **J** untuk memilih aktivitas seperti ojek. Coba ubah waktu lewat ikon matahari untuk melihat lokasi yang sama pada malam hari.
+**Jalan dan trotoar.** Ada perubahan pada 32.495 segmen di 282 dari 375 petak peta. Jalan Alun-Alun Barat yang sebelumnya 6,8 m menjadi 8,1–8,6 m di dalam game. Lebar baru ikut menentukan letak marka, tepi trotoar, jalur kendaraan dan posisi parkir. Perubahan menggunakan kelas jalan, jumlah lajur jika tersedia, arus satu arah dan jarak ke tapak bangunan dalam data permainan.
 
-![Paspor Foto di Tugu Jogja](screens/paspor.jpg)
+| Kelas OSM | Segmen yang diperlebar |
+|---|---:|
+| tertiary | 17.976 |
+| primary | 4.751 |
+| secondary | 3.974 |
+| residential | 2.077 |
+| trunk | 1.883 |
+| unclassified | 1.834 |
 
-[Lihat JPG hasil kamera dalam game](screens/hasil-foto.jpg) · [Tampilan sentuh](screens/sentuh.jpg) · [Misi ojek](screens/ojek.jpg)
+Skrip [landscape.py](tools/landscape.py) memeriksa jarak ke tapak bangunan, termasuk di petak tetangga. Untuk pelebaran tambahan, jarak bebas minimum dari aspal ke tapak adalah 90 cm. Gang pejalan kaki, tangga, jalan servis, jembatan, terowongan dan ruas dengan tag lebar eksplisit tidak ikut dilebarkan. Data hasil konversi sebelumnya, termasuk batas lebar minimumnya, tetap tersedia. Ukuran ini perkiraan. Batas tapak tidak mencakup semua dekorasi, atap atau benda bergerak.
 
-## Perubahan dari 0.10
+**Lingkungan.** Pegunungan di kejauhan memakai data SRTM. Profilnya berubah menurut lokasi dan arah pandang. Ada efek bekas ban dan cat marka aus, dahan dan akar tambahan, detail lis, ujung kayu atap, tirai, serta perubahan fasad dua gedung dekat Tugu. Penempatan kendaraan parkir dan tiang di dekat simpang Tugu dikurangi agar pandangan ke monumen lebih terbuka.
 
-- **Antarmuka**. Level, stamina, XP, saldo dan tujuan berada di kiri atas. Kompas, radar dan pintasan ada di kanan atas. Di layar sentuh, stik gerak ada di kiri dan tombol aksi di kanan menyesuaikan keadaan pemain.
-- **Perjalanan**. Lima sudut pandang di pusat Magelang dilengkapi delapan titik baru atau yang ditata ulang di Terminal Muntilan, Pasar Tempel, Sleman City Hall, Jombor, [Jogja City Mall](screens/jogja-city-mall.jpg), [Tugu Jogja](screens/tugu-jogja.jpg), [Malioboro](screens/malioboro.jpg) dan [Benteng Vredeburg](screens/vredeburg.jpg). Tiga titik menggantikan posisi pintasan lama.
-- **Lingkungan**. Detail baru mencakup gerbang benteng dan jembatan, peron, kaca dan pilar mal, kios, kerai bambu, kanopi serta papan nama jalan. Model dibuat dengan kode berdasarkan data peta dan pengamatan terhadap [35 foto](REFERENSI.md). Sebagian foto berasal dari tahun yang berbeda.
-- **Grafis**. Aspal, genteng, paving, rumput dan plester memakai tekstur 1024 × 1024. Langit memakai 3072 × 1536. Profil Seimbang dan Detail mengaktifkan perataan tepi saat dimuat. Di Windows 11 dengan RAM 8 GB, coba Otomatis dulu. Jika tersendat, pilih Ringan atau Hemat dan muat ulang.
-- **Progres**. Stamina pulih saat tidak berlari. XP bertambah lewat misi, kunjungan kecamatan baru dan cap foto. Setiap 5 XP menaikkan level. Cap disimpan bersama progres lama. Mengambil foto berulang di tempat yang sama tidak memberi XP tambahan.
+[Foto Tugu Jogja](screens/tugu-jogja.jpg) · [Malioboro](screens/malioboro.jpg) · [Sawah Sleman dalam mode Detail](screens/sawah-sleman.jpg) · [Kontrol sentuh](screens/sentuh.jpg)
 
-## Cakupan dan batas
+**Karakter.** Sistem menggilir 12 profil warga menurut area dan siklus kemunculan. Pakaian, warna kulit, tinggi, rambut, aksesori serta dialog bervariasi. Coba sapa juru parkir, penjahit, fotografer atau petani dengan **E**, kemudian pilih **2**. Karakter dapat berhenti sebentar dan memberi isyarat. Pemain menggeser berat badan saat diam. Pada siang hari di luar area candi, bayangan tubuh pemain saat berjalan mengikuti gerak sendi kecuali dalam mode Hemat. Tampilan pilihan percakapan menyembunyikan tombol aksi sekitar agar jawaban mudah diketuk.
 
-Data dasar versi ini tetap mencakup 375 petak, 540.769 tapak bangunan, 455.618 segmen jalan dan 12.588 titik tempat. Angka tapak bangunan menghitung bentuk dasar di peta. Hanya lokasi terpilih yang mendapat pemodelan khusus. Nama jalan mengikuti data yang tersedia. Beberapa nama usaha, bentuk fasad, posisi ornamen dan ukuran bangunan merupakan perkiraan. Sebagian rumah bisa dimasuki. Beberapa dekorasi masih bisa ditembus. Peta ini untuk permainan.
+## Dua kegiatan baru
 
-Tangkapan layar berasal dari game selama pengembangan 0.11. Sebagian diambil dengan waktu simulasi dikendalikan agar sudutnya konsisten. Pada beberapa gambar awal, tombol kamera belum ada.
+![Titipan di Pasar Alun-Alun](screens/titipan.jpg)
+
+**J → Titipan Bu Ratih.** Ambil pesanan yang sudah dibayar di tiga lapak dengan **B** atau ketuk **Ambil**. Pemain bebas memilih urutan. Kembali ke Bu Ratih di pintu pasar lalu tekan **E**. Upah Rp38.000 dan bonus Rp7.000 bila ketiga barang terkumpul sebelum 55 detik simulasi. Setelah sukses, daftar berikutnya berganti. Ada enam kombinasi.
+
+![Liputan malam di Liong Hok Bio](screens/liputan.jpg)
+
+**J → Fotografer keliling.** Potret Menara Air saat siang, lalu Liong Hok Bio dan Tugu Jogja saat malam. Gunakan **M → Ikon kota → Kunjungi lokasi** untuk berpindah. Sesuaikan waktu dan arah kamera lalu tekan **P**. Upah Rp65.000 per rangkaian tiga foto. Tiga rute bergiliran mencakup sembilan lokasi. Paspor Foto tetap mencatat kunjungan terpisah dari kriteria liputan.
 
 ## Pengujian
 
-**Tes otomatis dan integritas data**
+- **Otomatis.** 36 tes game lulus. Pengujian baru mencocokkan setiap perubahan lebar jalan dengan petak dan ID way, memeriksa elevasi di sekitar Merapi dan Merbabu, variasi penduduk, aturan bonus dan tiga rute foto. Pemeriksaan repo meliputi Ruff, mypy, pytest, tes frontend, pemeriksaan tipe dan build.
+- **Simulasi terkendali di Chromium.** [Uji misi](tools/check_commissions.py) mengatur waktu animasi, menggunakan masukan keyboard dan tombol layar. Pesanan pasar terkirim dengan bonus. Liputan menerima foto di tiga tujuan dan menolak waktu yang salah. Saldo naik dari Rp20.000 menjadi Rp130.000 setelah dua kegiatan. Angka ini tidak mengukur FPS.
+- **Uji browser dengan animasi berjalan.** [Uji Paspor Foto](tools/check_passport.py) mengambil JPG dari Tugu Jogja dan memeriksa cap setelah muat ulang. Uji paket memakai aset WebView dan peluncur Linux yang dibuat dari sumber peluncur Windows. Tanda tangan APK diuji dengan apksigner v2 dan v3.
+- **Batas pengujian.** Belum ada pengukuran di Windows 11 RAM 8 GB atau Android fisik. Peluncur Windows belum ditandatangani. APK menggunakan kunci pengembangan. Uji PostgreSQL di repo induk dilewati karena basis data pengujian belum dikonfigurasi.
 
-- 31 tes game lulus, termasuk pemeriksaan titik pandang, progres lama dan cap foto.
-- Pemeriksaan tata letak mencakup kondisi berjalan, berkendara dan dua tahap dialog pada tujuh ukuran layar, dari 568 × 320 hingga 1366 × 768 termasuk 393 × 810.
-- Skrip pengemasan membaca petak jalan, memeriksa ketersediaan berkas peta dan spanduk, mencocokkan jumlah objek dengan statistik, menguji arsip dan menghitung SHA-256. Tanda tangan uji APK lolos pemeriksaan v2 dan v3.
+## Pilihan grafis dan reproduksi
 
-**Uji interaksi di Chromium**
+Mulai dengan **Otomatis**. Lihat resolusi tekstur aktif di menu ☰. Profil **Detail** memakai empat tekstur 2K, **Hemat** dan **Ringan** memakai 1K. Muat ulang setelah mengubah profil untuk mengganti tekstur dan perataan tepi. Simpan foto yang diinginkan sebelum menutup pratinjau.
 
-- Peta menampilkan 13 ikon kota dan 21 kecamatan. Perpindahan ke Tugu Jogja, pengambilan JPG, cap pertama, penyimpanan setelah muat ulang dan pencegahan cap ganda berhasil.
-- Dalam simulasi kontrol sentuh, misi ojek selesai dan saldo Rp52.000 tetap tersimpan setelah muat ulang.
-- Lingkungan pengujian memakai Linux dan WebGL perangkat lunak. Simulasi layar sentuh dan pengujian aset di Chromium tidak mengukur FPS atau kompatibilitas pada PC Windows 11 RAM 8 GB maupun ponsel Android fisik. Peluncur Windows versi uji belum ditandatangani.
+Dari direktori `nusantara`, ikuti prasyarat [pengembangan](README.md#pengembangan). Jalankan `npm ci`, `npm test`, `npm run build` dan `npm run ports`. Perintah `python3 tools/package_game.py --source` memeriksa data, menguji arsip dan membuat paket di `dist/packages`. Kunci penandatanganan lokal tidak masuk ke Git. Untuk mengulang uji browser, jalankan `npm run preview`, kemudian jalankan dua skrip pengujian Chromium dari terminal lain dengan Playwright Python terpasang. Variabel `CHROMIUM` dapat menunjuk ke lokasi browser selain `/usr/bin/chromium`.
 
-## Membangun ulang
-
-Dari direktori `nusantara`, ikuti prasyarat Node, Go, JDK dan Android SDK di [README](README.md). Gunakan Python 3.12 untuk pengemasan.
-
-```sh
-npm ci
-npm test
-npm run build
-npm run ports
-python3 tools/package_game.py --source
-```
-
-Paket ada di `dist/packages`. Opsi `--source` juga menyusun arsip dari berkas game yang dilacak Git, tanpa menduplikasi folder unduhan. Kunci penandatanganan lokal tidak disertakan. Uji Paspor Foto dengan `npm run preview` lalu jalankan `python3 tools/check_passport.py` dari terminal lain dengan Playwright Python dan Chromium terpasang. Atur variabel `CHROMIUM` jika lokasi program berbeda dari `/usr/bin/chromium`.
-
-Data peta © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), elevasi SRTM. Sumber dan lisensi aset lainnya ada di [README](README.md).
+Data dasar mencakup 540.769 tapak bangunan, 455.618 segmen jalan dan 12.588 titik tempat. Detail khusus hanya tersedia di lokasi terpilih. Peta © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), elevasi SRTM dan tekstur Poly Haven CC0.

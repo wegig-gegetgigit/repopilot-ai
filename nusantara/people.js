@@ -2,9 +2,7 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { paint, box, ball, cyl, part, rod, group, bake } from "./kit.js";
 const rubber = 0x16191c,
-  metal = 0xa9aaa5,
-  skin = 0xb67950,
-  pants = 0x65707b;
+  metal = 0xa9aaa5;
 function sewn(parent, profile, x, z, depth, color, key = "base") {
   const geo = new T.LatheGeometry(
     profile.map(([r, y]) => new T.Vector2(r, y)),
@@ -13,6 +11,14 @@ function sewn(parent, profile, x, z, depth, color, key = "base") {
   return part(parent, geo, x, 0, z, 1, 1, depth, color, key);
 }
 export function person(scene, jacket = 0x9a9e78, variant = 0) {
+  const resident = variant >= 20 && variant < 32 ? variant - 20 : -1;
+  const skin = [0xb67950, 0xa7653e, 0xd8996c, 0xb6764f, 0xc58657, 0x905735][
+      variant % 6
+    ],
+    pants = [
+      0x636b72, 0x424a4b, 0x474039, 0x79796b, 0x313443, 0x6b5941, 0x3a454c,
+    ][variant % 7],
+    hair = resident === 4 ? 0x82786b : variant % 4 === 3 ? 0x3c281e : 0x211d19;
   const body = group(scene),
     torso = group(body, 0, 0.91, 0);
   const coat = group(torso);
@@ -74,8 +80,29 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
     0,
     0.025,
     1.07,
-    0x211c18,
+    hair,
   );
+  if (!variant) {
+    // Tapered nape and swept, overlapping locks break up the straight hairline.
+    ball(head, 0, 0.766, 0.074, 0.216, 0.209, 0.155, hair);
+    for (let j = -7; j <= 7; j++) {
+      const f = j / 7;
+      ball(
+        head,
+        f * 0.104,
+        0.77 + 0.036 * Math.abs(f),
+        0.134 - 0.064 * f * f,
+        0.033,
+        0.151 - 0.043 * Math.abs(f),
+        0.036,
+        j % 3 ? hair : 0x30251d,
+        "base",
+        -0.13,
+        0.18,
+        0.16,
+      );
+    }
+  }
   for (let i = 0; i < 22; i++) {
     const phi = i * 2.4;
     ball(
@@ -86,7 +113,7 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
       0.094,
       0.093,
       0.114,
-      0x251f1b,
+      hair,
     );
   }
   ball(head, 0, 0.666, -0.122, 0.059, 0.008, 0.009, 0x794135);
@@ -104,14 +131,143 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
       0.93 + 0.035 * (variant % 5),
       1,
     );
-    if (variant % 3 === 1) {
-      ball(head, 0, 0.86, 0, 0.28, 0.14, 0.29, 0x373838);
-      box(head, 0, 0.83, -0.13, 0.23, 0.022, 0.19, 0x353232);
-    } else if (variant % 3 === 2) {
-      ball(head, 0, 0.69, 0.11, 0.28, 0.39, 0.22, 0x221916);
-      ball(head, 0, 0.52, 0.13, 0.18, 0.21, 0.15, 0x221916);
+    const scarf =
+      resident === 1 ||
+      resident === 7 ||
+      resident === 9 ||
+      variant === 11 ||
+      variant === 15;
+    const cap = [0, 2, 6, 10].includes(resident) || variant === 7;
+    const longHair = resident === 3 || resident === 5 || resident === 11;
+    if (scarf) {
+      const cloth =
+        resident === 1 ? 0x956052 : resident === 7 ? 0x344457 : 0xd2bc99;
+      ball(head, 0, 0.796, 0.047, 0.306, 0.312, 0.287, cloth);
+      for (const s of [-1, 1])
+        ball(
+          head,
+          0.108 * s,
+          0.699,
+          -0.03,
+          0.078,
+          0.268,
+          0.202,
+          cloth,
+          "base",
+          0.17,
+        );
+      sewn(
+        coat,
+        [
+          [0.093, 0.434],
+          [0.219, 0.481],
+          [0.196, 0.516],
+          [0.147, 0.617],
+          [0.137, 0.744],
+        ],
+        0,
+        0.016,
+        0.88,
+        cloth,
+      );
+      ball(coat, 0, 0.477, 0.115, 0.31, 0.28, 0.099, cloth);
+    } else if (resident === 8) {
+      part(
+        head,
+        new T.ConeGeometry(0.34, 0.177, 24),
+        0,
+        0.919,
+        0,
+        1,
+        1,
+        1,
+        0xcfaa64,
+      );
+      cyl(head, 0, 0.833, 0, 0.68, 0.019, 0.68, 0x836034);
+    } else if (cap || (resident < 0 && variant % 3 === 1)) {
+      const color =
+        resident === 10 ? 0xe3ac26 : resident === 2 ? 0x8a3128 : 0x303638;
+      ball(head, 0, 0.866, 0, 0.282, 0.152, 0.297, color);
+      box(head, 0, 0.842, -0.133, 0.23, 0.018, 0.188, color);
+      box(head, 0, 0.878, -0.138, 0.075, 0.036, 0.013, 0xe7dbc2);
+    } else if (longHair || (resident < 0 && variant % 3 === 2)) {
+      ball(head, 0, 0.695, 0.106, 0.249, 0.369, 0.174, hair);
+      ball(head, 0, 0.546, 0.159, 0.139, 0.242, 0.114, hair, "base", -0.18);
+      cyl(head, 0, 0.628, 0.161, 0.114, 0.028, 0.117, 0xb39267);
     }
-    if (variant % 2 === 0) {
+    if ([4, 5, 7, 11].includes(resident)) {
+      for (const s of [-1, 1]) {
+        part(
+          head,
+          "ring",
+          s * 0.048,
+          0.76,
+          -0.143,
+          0.083,
+          0.057,
+          0.063,
+          0x252120,
+        );
+        rod(
+          head,
+          [s * 0.089, 0.76, -0.136],
+          [s * 0.109, 0.769, -0.009],
+          0.008,
+          0x393731,
+        );
+      }
+      box(head, 0, 0.762, -0.146, 0.027, 0.008, 0.009, 0x493732);
+    }
+    if (resident === 0 || resident === 10) {
+      for (const h of [0.12, 0.205])
+        cyl(coat, 0, h, 0, 0.412, 0.041, 0.271, 0xe2e8ad);
+      for (const s of [-1, 1])
+        box(coat, s * 0.122, 0.369, 0.111, 0.045, 0.361, 0.043, 0xd6e4b1);
+    } else if (resident === 2) {
+      panel(coat, 0, 0.244, 0.229, 0.424, 0.47, 0.271, 0.043, 0x732f29);
+      box(coat, 0, 0.315, 0.369, 0.399, 0.056, 0.013, 0xe4ceac);
+      box(coat, 0, 0.197, 0.373, 0.182, 0.081, 0.018, 0xc7a976);
+    } else if (resident === 5) {
+      for (const s of [-1, 1])
+        rod(
+          coat,
+          [s * 0.122, 0.55, -0.081],
+          [s * 0.062, 0.267, -0.166],
+          0.015,
+          0x292421,
+        );
+      box(coat, 0, 0.253, -0.172, 0.175, 0.114, 0.093, 0x252427);
+      cyl(
+        coat,
+        0,
+        0.253,
+        -0.235,
+        0.084,
+        0.073,
+        0.084,
+        0x464440,
+        "base",
+        Math.PI / 2,
+      );
+    } else if (resident === 3 || (variant >= 10 && variant <= 19)) {
+      box(coat, 0, 0.188, -0.128, 0.318, 0.503, 0.036, 0x453c34);
+      box(coat, 0, 0.134, -0.151, 0.235, 0.119, 0.015, 0x6d5844);
+      for (const s of [-1, 1])
+        rod(
+          coat,
+          [s * 0.119, 0.411, -0.139],
+          [s * 0.112, 0.551, -0.064],
+          0.031,
+          0x554138,
+        );
+    } else if (resident === 4) {
+      cyl(head, 0, 0.887, 0.003, 0.24, 0.099, 0.263, 0x1e2123);
+      ball(head, 0, 0.687, -0.129, 0.099, 0.021, 0.017, hair);
+    } else if (
+      resident === 6 ||
+      resident === 11 ||
+      (resident < 0 && variant % 2 === 0)
+    ) {
       box(coat, 0, 0.28, 0.17, 0.33, 0.42, 0.16, 0x343938);
       box(coat, 0, 0.2, 0.257, 0.31, 0.18, 0.054, 0x715d4a);
       for (const side of [-1, 1])
@@ -132,34 +288,12 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
       0,
       -0.64,
     );
-    box(
-      coat,
-      -0.103,
-      0.148,
-      0.166,
-      0.3,
-      0.276,
-      0.13,
-      0x443329,
-      "base",
-      0,
-      -0.28,
-      0.14,
-    );
-    box(
-      coat,
-      -0.116,
-      0.19,
-      0.229,
-      0.31,
-      0.15,
-      0.026,
-      0x70523c,
-      "base",
-      0,
-      -0.28,
-      0.14,
-    );
+    const bag = group(coat, -0.103, 0.144, 0.168);
+    bag.rotation.set(0, -0.28, 0.14);
+    panel(bag, 0, 0, 0, 0.318, 0.281, 0.134, 0.038, 0x483427);
+    panel(bag, 0, 0.051, 0.066, 0.311, 0.151, 0.043, 0.019, 0x604630);
+    for (const dx of [-0.137, 0.137])
+      rod(bag, [dx, -0.1, 0.062], [dx, 0.1, 0.062], 0.008, 0x856443);
     box(coat, -0.116, 0.12, 0.25, 0.043, 0.046, 0.015, 0xad9366);
     for (const s of [-1, 1]) {
       box(
@@ -286,10 +420,38 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
     }
     rod(coat, [-0.26, 0.105, 0.208], [0.02, 0.14, 0.288], 0.009, 0xb8885f);
   }
+  if (!variant) {
+    // Folds and topstitching across the moving jacket, with a split back vent.
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 6; j++) {
+        const y = 0.019 + j * 0.052;
+        rod(
+          coat,
+          [side * 0.169, y, 0.073],
+          [side * 0.067, y + 0.019 * Math.sin(2 * j), 0.122],
+          0.009,
+          j % 2 ? 0x485039 : 0x333d2e,
+        );
+      }
+      box(coat, side * 0.084, -0.074, 0.118, 0.154, 0.044, 0.014, 0x343d2e);
+    }
+  }
   bake(coat);
   bake(head);
   const helmet = group(torso, 0, 0.8, 0);
-  ball(helmet, 0, -0.015, 0, 0.342, 0.346, 0.356, 0x20252a);
+  const enamel = [0x20252a, 0x833635, 0xddd9cb, 0x283746, 0x284736, 0x443939][
+    variant % 6
+  ];
+  ball(helmet, 0, -0.015, 0, 0.342, 0.346, 0.356, enamel);
+  for (const s of [-1, 1])
+    rod(
+      helmet,
+      [s * 0.065, 0.122, 0.083],
+      [s * 0.061, 0.074, 0.134],
+      0.016,
+      0x171a1d,
+    );
+  cyl(helmet, 0, -0.094, 0, 0.323, 0.021, 0.339, rubber);
   ball(helmet, 0, -0.017, -0.093, 0.338, 0.175, 0.272, 0x465662);
   box(helmet, 0, -0.06, 0.17, 0.1, 0.025, 0.012, metal);
   for (const side of [-1, 1]) {
@@ -421,6 +583,12 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
     torso.position.y -= hit * (ride ? 0.04 : 0.18);
     torso.position.y += 0.006 * breathe;
     torso.rotation.z += ride ? 0 : 0.036 * Math.sin(t + 0.6) * move;
+    // Shift weight onto one foot at rest, then ease back into the gait.
+    const settle = ride ? 0 : (1 - move) * (1 - hit);
+    const sway = Math.sin(age * 0.76 + variant * 1.32) * settle;
+    torso.position.x += sway * 0.028;
+    torso.rotation.z -= sway * 0.039;
+    torso.rotation.y += settle * 0.035 * Math.sin(age * 0.94 + variant);
     const punch = gesture === "jabR" ? 1 : gesture === "jabL" ? -1 : 0;
     if (punch && !ride) {
       torso.rotation.y += punch * weight * 0.54;
@@ -445,14 +613,21 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
       arm.rotation.x = ride
         ? 0.75
         : -0.14 - 0.09 * run - (0.57 + 0.25 * run) * a;
-      arm.rotation.z = s * 0.093;
+      arm.rotation.z =
+        s *
+        (0.093 +
+          0.032 * settle +
+          0.024 * Math.sin(age * 1.23 + s + variant) * settle);
+      leg.position.z = settle * s * 0.054;
+      arm.rotation.x += s * sway * 0.093;
       fore.rotation.x = ride
         ? 1.1
         : 0.38 +
           0.46 * move +
           0.36 * run +
           0.16 * a +
-          0.057 * Math.sin(age * 1.84 + s);
+          0.057 * Math.sin(age * 1.84 + s) +
+          settle * (0.11 + s * sway * 0.095);
       if (!ride)
         arm.rotation.x +=
           0.045 * Math.sin(age * 1.9 + s + variant) * (1 - move);
@@ -498,7 +673,7 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
     }
   }
   pose();
-  return { body, pose };
+  return { body, pose, resident, torso, neck, legs };
 }
 // A shared atlas keeps the glass, route placard and plates in one batch per vehicle.
 let markings;
@@ -615,6 +790,43 @@ export function scooter(scene, color = 0x243239) {
   }
   ball(p, 0, 0.51, 0.22, 0.492, 0.45, 1.17, color);
   ball(p, 0, 0.69, 0.3, 0.478, 0.221, 1.09, rubber);
+  for (const s of [-1, 1]) {
+    rod(
+      p,
+      [s * 0.189, 0.385, 0.13],
+      [s * 0.223, 0.547, 0.578],
+      0.035,
+      0x464b4b,
+    );
+    rod(p, [s * 0.237, 0.542, 0.279], [s * 0.173, 0.55, 0.667], 0.018, metal);
+    rod(
+      p,
+      [s * 0.21, 0.44, -0.498],
+      [s * 0.17, 0.858, -0.596],
+      0.031,
+      0x2b3033,
+    );
+    ball(
+      p,
+      s * 0.173,
+      0.715,
+      -0.661,
+      0.059,
+      0.172,
+      0.035,
+      0xf3bd72,
+      "base",
+      0.26,
+    );
+    for (let i = 0; i < 3; i++)
+      rod(
+        p,
+        [s * 0.092, 0.766 - i * 0.035, -0.672],
+        [s * 0.141, 0.741 - i * 0.035, -0.671],
+        0.018,
+        0x222526,
+      );
+  }
   ball(p, 0, 0.61, -0.516, 0.495, 0.735, 0.312, color, "base", 0.24);
   box(p, 0, 0.295, -0.24, 0.434, 0.074, 0.63, rubber);
   cyl(p, 0.215, 0.32, 0.49, 0.136, 0.584, 0.136, metal, "base", Math.PI / 2);

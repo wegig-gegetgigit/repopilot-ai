@@ -20,6 +20,18 @@ export function paint(w, h, draw) {
   return t;
 }
 const maps = {};
+// Load a single resolution of each atlas. A profile switch takes effect on reload.
+let quality;
+try {
+  quality = localStorage.getItem("lj-quality");
+} catch {}
+export const useHD = (quality) =>
+  quality === "high" ||
+  ((quality === "balanced" || !quality || quality === "auto") &&
+    !matchMedia("(pointer:coarse)").matches &&
+    (navigator.deviceMemory || 8) >= 8 &&
+    navigator.hardwareConcurrency > 4);
+export const hd = useHD(quality);
 const loader = new T.TextureLoader();
 const asset = (file) =>
   globalThis.lintasArt?.[file] || "./art/" + file + ".webp";
@@ -34,7 +46,12 @@ for (const [key, file] of Object.entries({
   wall: "worn_plaster_wall",
   cloth: "denim_fabric",
 })) {
-  const t = loader.load(asset(file));
+  const t = loader.load(
+    asset(
+      file +
+        (hd && ["road", "roof", "wall", "tile"].includes(key) ? "_hd" : ""),
+    ),
+  );
   t.colorSpace = T.SRGBColorSpace;
   t.wrapS = t.wrapT = T.RepeatWrapping;
   t.anisotropy = 8;
@@ -115,6 +132,18 @@ export function material(key = "base") {
       key === "glow"
         ? new T.MeshBasicMaterial(options)
         : new T.MeshLambertMaterial(options);
+    if (key === "cloth") {
+      // Retain the denim weave without dyeing every shirt blue.
+      m.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <map_fragment>",
+          `
+        vec3 weave=texture2D(map,vMapUv).rgb;
+        diffuseColor.rgb*=vec3(dot(weave,vec3(.2126,.7152,.0722))*2.18);
+        `,
+        );
+      };
+    }
     if (key === "leaves") {
       m.alphaTest = 0.5;
       m.shadowSide = T.DoubleSide;

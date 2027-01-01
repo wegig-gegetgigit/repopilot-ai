@@ -1,3 +1,4 @@
+import { landscape } from "./relief.js";
 import { gateId, landmarks } from "./lintasan.js";
 import { shops as storefronts, shrineId } from "./downtown.js";
 import { waterTower, shopFront, liong, promenade } from "./pusat.js";
@@ -46,9 +47,15 @@ function stroke(c, l, w, col, dash = []) {
   c.stroke();
 }
 // One painted mask over the altitude grid avoids coplanar road overlaps and gaps on slopes.
+function laneCount(l) {
+  return Math.max(
+    1,
+    Math.min(6, parseInt(l[9]?.lanes) || (l[5] >= 12.8 ? 4 : 2)),
+  );
+}
 function ground(map, x, z, r, low, walls, trees, lamps) {
   // One static light mask per neighbourhood. Red stores occlusion, green stores lamp pools.
-  const size = map.eco ? 512 : low ? 768 : 1280;
+  const size = map.eco ? 512 : low ? 1024 : 1536;
   const shade = paint(size, size, (c) => {
     c.fillStyle = "#000";
     c.fillRect(0, 0, size, size);
@@ -103,6 +110,29 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
       spot(a, b, 4, "#e40000");
     }
     c.globalCompositeOperation = "lighter";
+    // Blue stores diffuse tyre wear and narrow shoulder seams. Match the markings below.
+    if (!map.eco) {
+      for (const l of map.lines) {
+        if (l[4] !== "road" || l[5] < 5.6) continue;
+        const lanes = laneCount(l),
+          angle = Math.atan2(l[3] - l[1], l[2] - l[0]);
+        const stripe = (offset, width, color) => {
+          c.save();
+          c.translate(-Math.sin(angle) * offset, Math.cos(angle) * offset);
+          stroke(c, l, width, color);
+          c.restore();
+        };
+        for (const sign of [-1, 1]) {
+          stripe(sign * (l[5] / 2 - 0.19), 0.49, "#00009a");
+          for (let i = 0; i < lanes; i++) {
+            const track =
+              ((i + 0.5 - lanes * 0.5) * (l[5] - 0.42)) / lanes + sign * 0.71;
+            stripe(track, 0.7, "#00002c");
+            stripe(track, 0.33, "#000057");
+          }
+        }
+      }
+    }
     for (const p of lamps) spot(p.x, p.z, 7.7, "#00ff00");
   });
   shade.colorSpace = T.NoColorSpace;
@@ -258,16 +288,23 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
         l[2] - nx * end,
         l[3] - nz * end,
       ];
-      const lanes = Math.max(
-        1,
-        Math.min(6, parseInt(attr.lanes) || (l[5] >= 11.5 ? 4 : 2)),
-      );
+      const lanes = laneCount(l);
       for (let i = 0; i <= lanes; i++) {
         const edge = i === 0 || i === lanes;
         const shift = (l[5] - 0.42) * (i / lanes - 0.5);
         c.save();
         c.translate(-nz * shift, nx * shift);
-        stroke(c, line, edge ? 0.135 : 0.165, "#ffffff", edge ? [] : [3, 4]);
+        const center =
+          !edge && i * 2 === lanes && !["yes", "1", "-1"].includes(attr.oneway);
+        const national =
+          center && ["primary", "trunk"].includes(l[7]) && !!attr.ref;
+        stroke(
+          c,
+          line,
+          edge ? 0.145 : 0.17,
+          national ? "#ffffa8" : "#ffffff",
+          edge || (center && lanes >= 4) ? [] : [3, 4],
+        );
         c.restore();
       }
       if (attr.oneway && attr.oneway !== "no" && len > start + end + 19) {
@@ -358,7 +395,11 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
  vec3 mud=mix(vec3(.135,.21,.138),vec3(.38,.42,.32),tufts);
  vec3 rice=mix(mud,mix(vec3(.23,.36,.047),vec3(.43,.44,.061),tint),.52+.35*tufts)+.19*lawn;
  lawn=mix(lawn,mix(rice,vec3(.162,.106,.031)+lawn*.27,edge),riceMask);
- vec3 tarmac=texture2D(roadTex,field/4.).rgb*.91;
+ vec3 lightMask=texture2D(shadeTex,vMapUv).rgb;
+ vec3 tarmac=texture2D(roadTex,field/5.6).rgb;
+ vec3 aggregate=texture2D(roadTex,mat2(.72,-.69,.69,.72)*field/2.2).rgb;
+ tarmac=(tarmac*.74+aggregate*.26)*vec3(.81,.85,.91)*(1.-.44*lightMask.b);
+
  vec3 pavement=texture2D(tileTex,field/3.).rgb*vec3(1.54,1.44,1.32);
  float rough=texture2D(roadTex,field/17.).r;
  vec3 concrete=vec3(.84,.81,.77)*(.19+tarmac.r*.5+rough*.35);
@@ -369,7 +410,10 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
  float ripples=sin(field.y*24.+rough*120.+field.x*3.)*.024;
  vec3 water=vec3(.04,.126,.132)+vec3(.49,.54,.58)*(rough*.43+ripples+pow(clamp(tarmac.r*2.8,0.,1.),3.)*.38);
  surface=mix(surface,mix(water,vec3(.61,.59,.51),m.r),smoothstep(.13,.79,m.b));
- vec2 lightMask=texture2D(shadeTex,vMapUv).rg;
+ // Scuffed paint follows the underlying aggregate, with ochre centre lines on numbered roads.
+ float marking=smoothstep(.65,.99,m.g)*smoothstep(.49,.67,m.b)*m.r;
+ surface=mix(surface,mix(vec3(.95,.55,.075),vec3(.83,.81,.72),smoothstep(.72,.94,m.b))*(.58+.42*smoothstep(.015,.175,aggregate.r)),marking);
+
  diffuseColor.rgb=surface*mix(vec3(1.),vec3(.24,.29,.37),lightMask.r*(1.-terrainWet*.58));
  `,
         )
@@ -505,17 +549,19 @@ function buildings(map, root, x, z, r, low) {
         name || "",
       );
     const h =
-      market && recordedHeight === 3.3
-        ? 5.4
-        : store
-          ? 7.2 + (id % 3) * 0.32
-          : kauman
-            ? 6.4
-            : mall && recordedHeight === 3.3 && !attrs["building:levels"]
-              ? id === 702065456
-                ? 17
-                : 12.5
-              : recordedHeight;
+      id === 170846771
+        ? 7.5
+        : market && recordedHeight === 3.3
+          ? 5.4
+          : store
+            ? 7.2 + (id % 3) * 0.32
+            : kauman
+              ? 6.4
+              : mall && recordedHeight === 3.3 && !attrs["building:levels"]
+                ? id === 702065456
+                  ? 17
+                  : 12.5
+                : recordedHeight;
     let mx = 0,
       mz = 0,
       min = Infinity,
@@ -566,7 +612,10 @@ function buildings(map, root, x, z, r, low) {
     const top = max + h,
       base = min - 0.24;
     const color = tint(
-      attrs["building:colour"] || finishes[Math.floor(seed * finishes.length)],
+      [170846771, 121520353].includes(id)
+        ? 0xebe4cd
+        : attrs["building:colour"] ||
+            finishes[Math.floor(seed * finishes.length)],
       1.34,
     );
     const metal = /metal|seng|asbes/i.test(attrs["roof:material"] || "");
@@ -642,10 +691,13 @@ function buildings(map, root, x, z, r, low) {
       );
     const across = attrs["roof:orientation"] === "across";
     const short = Math.min(...edges.map((e) => e.len));
-    const shape = store
-      ? "flat"
-      : attrs["roof:shape"] ||
-        (h >= 10 || (business && seed < 0.44) ? "flat" : "hipped");
+    const shape =
+      id === 170846771
+        ? "gabled"
+        : store
+          ? "flat"
+          : attrs["roof:shape"] ||
+            (h >= 10 || (business && seed < 0.44) ? "flat" : "hipped");
     const pitched =
       shape !== "flat" &&
       (rect || (ring.length <= 6 && contains(mx, mz, ring)));
@@ -1154,9 +1206,82 @@ function buildings(map, root, x, z, r, low) {
           [seed, seed, seed + len / 5, seed + h / 5],
         );
       }
+      // White masonry lintels and timber shutters around the Tugu intersection.
+      if ((id === 170846771 || id === 121520353) && len > 3 && d < 92) {
+        const stucco = tint(0xe9e1ca),
+          sill = tint(0xbfb39d),
+          wood = tint(0x493e35);
+        for (let floor = 1; floor < levels; floor++) {
+          const y = base + step * floor;
+          strip(0, len, y - 0.25, y - 0.12, 0.28, 0.3, sill);
+          strip(0, len, y - 0.12, y + 0.056, 0.39, 0.4, stucco);
+          for (let q = 0; q < n; q++) {
+            const mid = (q + 0.5) * width,
+              w = Math.min(0.77, 0.34 * width);
+            if (width < 2.25) continue;
+            const stop = y + Math.min(2.63, step - 0.53);
+            for (const side of [-1, 1]) {
+              const u = mid + side * (w + 0.14);
+              strip(
+                u - 0.095,
+                u + 0.095,
+                y + 0.97,
+                stop + 0.16,
+                0.172,
+                0.18,
+                stucco,
+              );
+              if (id === 170846771) {
+                const x = mid + side * (w + 0.39);
+                strip(x - 0.15, x + 0.15, y + 1, stop, 0.151, 0.17, wood);
+                for (let j = 0; j < 10; j++)
+                  face(
+                    frames,
+                    x - 0.141,
+                    x + 0.141,
+                    y + 1.06 + j * 0.141,
+                    y + 1.1 + j * 0.141,
+                    0.17,
+                    tint(0x786855),
+                  );
+              }
+            }
+            strip(
+              mid - w - 0.2,
+              mid + w + 0.2,
+              stop + 0.11,
+              stop + 0.22,
+              0.255,
+              0.26,
+              sill,
+            );
+            face(frames, mid - 0.043, mid + 0.043, y + 1.07, stop, 0.124, wood);
+          }
+        }
+        for (const u of [0.26, len - 0.26])
+          strip(u - 0.17, u + 0.17, base, top, 0.244, 0.25, stucco);
+        strip(0, len, top - 0.39, top - 0.22, 0.37, 0.39, wood);
+        strip(0, len, top - 0.22, top, 0.44, 0.48, stucco);
+      }
       if (detailed && len > 3 && d < 55) {
         const chalk = tint(0xbcb7a3),
           iron = tint(0x514e46);
+        if (pitched) {
+          strip(0, len, top - 0.16, top - 0.03, 0.435, 0.47, trim);
+          if (!map.eco && d < 29 && len > 2.2) {
+            // Exposed timber ends under the eaves.
+            for (let a = 0.37; a < len - 0.22; a += 0.79)
+              strip(
+                a - 0.043,
+                a + 0.043,
+                top - 0.26,
+                top - 0.155,
+                0.39,
+                0.4,
+                trim,
+              );
+          }
+        }
         // Drainpipes, coping and ventilation blocks follow each mapped wall.
         strip(0.15, 0.238, base + 0.04, top - 0.08, 0.175, 0.118, iron);
         for (let y = base + 0.6; y < top - 0.4; y += 1.5)
@@ -1455,6 +1580,16 @@ function buildings(map, root, x, z, r, low) {
             ),
           );
           if (!detailed) continue;
+          if (!door && !map.eco && d < 36 && (id + q + f) % 3 === 1) {
+            // Fabric curtains behind the timber frames, with a shaded top reveal.
+            const cloth = tint([0xa89c80, 0x7d8070, 0xaa8d77][(id + q) % 3]);
+            for (let k = 0; k < 4; k++) {
+              const u = 0.042 * k;
+              face(frames, a + u, a + u + 0.039, bottom, high, 0.067, cloth);
+              face(frames, b - u - 0.039, b - u, bottom, high, 0.067, cloth);
+            }
+            face(frames, a, b, high - 0.13, high, 0.069, tint(0x383131));
+          }
           if (door && primary && b - a > 0.54) {
             if (
               !business &&
@@ -1759,6 +1894,44 @@ function details(map, root, x, z, low, trees) {
     map.solids.post(a, b, 0.18 * size);
     trees.push([a, b, size]);
     const y = map.height(a, b);
+    const near = !map.eco && distance(x, z, a, b) < 36;
+    if (near) {
+      for (let j = 0; j < 6; j++) {
+        const t = j * 2.4 + a,
+          dx = Math.cos(t) * size,
+          dz = Math.sin(t) * size;
+        rod(
+          props,
+          [a, y + size * 0.44, b],
+          [a + dx * 0.56, y - 0.02, b + dz * 0.56],
+          0.14 * size,
+          0x8d7760,
+          "wood",
+        );
+        rod(
+          props,
+          [a + 0.13, y + size * (2.3 + j * 0.32), b],
+          [a + dx * 2.12, y + size * (4 + j * 0.31), b + dz * 2.12],
+          0.125 * size,
+          0x847465,
+          "wood",
+        );
+        part(
+          props,
+          "plane",
+          a + dx * 2.2,
+          y + (4.2 + j * 0.39) * size,
+          b + dz * 2.2,
+          3.56 * size,
+          3.08 * size,
+          1,
+          j % 2 ? 0x778649 : 0x627240,
+          "leaves",
+          0.23 + 0.16 * (j % 3),
+          t,
+        );
+      }
+    }
     rod(
       props,
       [a, y - 0.3, b],
@@ -1958,7 +2131,11 @@ function details(map, root, x, z, low, trees) {
           );
         }
       }
-      if (len > 18) {
+      if (
+        len > 18 &&
+        distance(a, b, 16481.68, 33834.2) > 42 &&
+        distance(u, v, 16481.68, 33834.2) > 42
+      ) {
         const x1 = a - nx * (width / 2 + 1.62),
           z1 = b - nz * (width / 2 + 1.62),
           x2 = u - nx * (width / 2 + 1.62),
@@ -2121,7 +2298,11 @@ function details(map, root, x, z, low, trees) {
       if (t % 33 < 11 && l[9]?.lit !== "no")
         pole(A, B, angle + (side > 0 ? Math.PI : 0), "street_lamp");
       else tree(A, B, 0.83 + seed * 0.52);
-      if (t % 33 < 11 && seed > 0.68) {
+      if (
+        t % 33 < 11 &&
+        seed > 0.68 &&
+        distance(j, k, 16481.68, 33834.2) > 40
+      ) {
         const g = group(
           props,
           j - nx * side * r,
@@ -2430,91 +2611,7 @@ function dispose(root) {
 }
 export function streetWorld(scene) {
   const horizon = group(scene);
-  for (const [j, size] of [
-    [0, 410],
-    [1, 535],
-  ]) {
-    const g = new T.CylinderGeometry(size, size, 280, 440, 10, true);
-    const { position } = g.attributes;
-    const colors = [];
-    for (let i = 0; i < position.count; i++) {
-      const a = Math.atan2(position.getX(i), position.getZ(i));
-      const f = (position.getY(i) + 140) / 280;
-      const peak = (bearing, spread) =>
-        Math.pow(
-          Math.max(
-            0,
-            1 -
-              Math.abs(
-                Math.atan2(Math.sin(a - bearing), Math.cos(a - bearing)),
-              ) /
-                spread,
-          ),
-          1.53,
-        );
-      const shape = j
-        ? peak(1.83, 0.55) * 109 +
-          peak(2.31, 0.65) * 92 +
-          peak(-2.61, 0.92) * 101 +
-          peak(-2.09, 0.71) * 114
-        : peak(-0.3, 1.35) * 39 + peak(2.83, 0.8) * 37;
-      const ridge =
-        7 * Math.sin(a * 13 + j) +
-        3 * Math.sin(a * 39) +
-        2 * Math.sin(a * 108) +
-        1.4 * Math.sin(a * 187);
-      const y = -62 + f * (82 + j * 19 + shape + ridge);
-      position.setY(i, y);
-      const crag =
-        0.038 * Math.sin(71 * a + f * 3) +
-        0.037 * Math.sin(142 * a + f * 19) +
-        0.016 * Math.sin(210 * a + f * 5);
-      const color = new T.Color(j ? 0x6e879f : 0x566e69).lerp(
-        new T.Color(0xb3c5c6),
-        Math.max(0.05, Math.min(0.9, 0.68 - y * 0.007)),
-      );
-      color.multiplyScalar(1 + crag + Math.sin(7 * a) * 0.056);
-      colors.push(color.r, color.g, color.b);
-    }
-    g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-    g.computeVertexNormals();
-    const m = new T.Mesh(
-      g,
-      new T.MeshBasicMaterial({
-        side: T.DoubleSide,
-        fog: false,
-        vertexColors: true,
-      }),
-    );
-    horizon.add(m);
-  }
-  // Distant treeline softened by aerial perspective, drawn behind the streamed ground.
-  const profile = new T.CylinderGeometry(329, 329, 120, 938, 2, true);
-  const pos = profile.attributes.position,
-    haze = [];
-  for (let i = 0; i < pos.count; i++) {
-    const a = Math.atan2(pos.getX(i), pos.getZ(i)),
-      k = (pos.getY(i) + 60) / 120;
-    const wave =
-      4.8 * Math.sin(a * 12) + 2 * Math.sin(a * 23.2) + 1.24 * Math.cos(a * 37);
-    pos.setY(i, -59 + k * (65 + wave + hash(i, 4) * 3.4));
-    const c = new T.Color(k < 0.9 ? 0x9daea2 : 0x687f71).multiplyScalar(
-      0.84 + 0.21 * hash(1, i),
-    );
-    haze.push(c.r, c.g, c.b);
-  }
-  profile.setAttribute("color", new T.Float32BufferAttribute(haze, 3));
-  horizon.add(
-    new T.Mesh(
-      profile,
-      new T.MeshBasicMaterial({
-        vertexColors: true,
-        side: T.DoubleSide,
-        fog: false,
-      }),
-    ),
-  );
-
+  const updateRelief = landscape(horizon);
   const world = {
     horizon,
     nightFx: group(scene),
@@ -2545,14 +2642,14 @@ export function streetWorld(scene) {
   });
   const bus = angkot(scene);
   const walkers = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 12; i++) {
     const actor = person(
       scene,
       [
-        0x968599, 0x89a8bb, 0xc0a576, 0x997450, 0x446954, 0xa2716a, 0x95814c,
-        0x517c81,
+        0xee922f, 0xe3c9a4, 0x933b32, 0x718b7d, 0x928578, 0x807d72, 0x24824f,
+        0x7d899b, 0x596c77, 0xb4d7d3, 0xe2b848, 0x935844,
       ][i],
-      i >= 6 ? i + 3 : i + 1,
+      20 + i,
     );
     actor.body.visible = false;
     actor.body.traverse((o) => (o.castShadow = false));
@@ -2589,6 +2686,7 @@ export function streetWorld(scene) {
     }
     const r = nearSite ? (low ? 176 : 228) : eco ? 96 : low ? 124 : 192;
     map.site = prepareSite(map, x, z, r);
+    updateRelief(map, x, z, low);
     const root = new T.Group();
     const skirt = new T.Mesh(
       new T.CircleGeometry(705, 48),

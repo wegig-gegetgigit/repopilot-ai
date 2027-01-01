@@ -10,6 +10,7 @@ const jobs = [
   "ojek",
   "errand",
   "report",
+  "cargo-temanggung",
 ];
 const key = "lj-progress-v1";
 const count = (n, fallback = 0) =>
@@ -22,6 +23,7 @@ export function career(storage) {
     /* Local storage may be unavailable. */
   }
   let cash = count(saved?.cash, 20000);
+  const available = new Set(jobs.filter((j) => j !== "cargo-temanggung"));
   const completed = Object.fromEntries(
     jobs.map((j) => [j, count(saved?.completed?.[j])]),
   );
@@ -81,10 +83,14 @@ export function career(storage) {
       return visited.size;
     },
     get cleared() {
-      return jobs.filter((j) => completed[j] > 0).length;
+      return [...available].filter((j) => completed[j] > 0).length;
     },
     get total() {
-      return jobs.length;
+      return available.size;
+    },
+    enableCargoTemanggung(enabled) {
+      if (enabled) available.add("cargo-temanggung");
+      else available.delete("cargo-temanggung");
     },
     get completed() {
       return { ...completed };
@@ -100,7 +106,7 @@ export function career(storage) {
       }
     },
     reward(job) {
-      if (!jobs.includes(job.kind)) return;
+      if (!available.has(job.kind)) return;
       completed[job.kind]++;
       cash += count(job.pay);
       if (job.kind === "sprint") {

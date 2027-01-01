@@ -1,6 +1,7 @@
 import { silhouette } from "./silhouette.js";
 import { palettes, visualMode, fogDensity, nearestLamp } from "./atmosphere.js";
 import { shopping, assignment } from "./commissions.js";
+import { deliveryJob, isCargoJob, cargoArrival } from "./delivery.js";
 import { postcard } from "./postcard.js";
 import { viewpoints, corridor } from "./downtown.js";
 import { career, journeyScore } from "./career.js";
@@ -226,7 +227,7 @@ function finish(success = false) {
     world.errand = null;
     customer.body.visible = false;
   }
-  if (job?.kind === "report") navigation.guide(null);
+  if (job?.kind === "report" || isCargoJob(job?.kind)) navigation.guide(null);
   if (job?.kind === "ojek") {
     passenger.reset();
     navigation.guide(null);
@@ -315,6 +316,7 @@ function renderRecord() {
   $("record").textContent = progress.best
     ? "Sprint terbaik  " + (progress.best / 10).toFixed(1) + " dtk"
     : "Belum ada rekor sprint";
+  $("scoreBar").max = progress.total;
   $("scoreBar").value = total;
   $("persistence").textContent = progress.persistent
     ? "Progres tersimpan di perangkat ini"
@@ -329,7 +331,7 @@ function renderRecord() {
 }
 function reply(n) {
   const spot = play?.answer(n);
-  if (spot && job?.kind !== "cargo") navigation.guide(spot);
+  if (spot && !isCargoJob(job?.kind)) navigation.guide(spot);
 }
 $("reply1").onclick = () => reply(1);
 $("reply2").onclick = () => reply(2);
@@ -357,6 +359,8 @@ $("cancelJob").onclick = () => {
 for (const button of document.querySelectorAll("[data-job]"))
   button.onclick = async () => {
     const kind = button.dataset.job;
+    const delivery = deliveryJob(kind, mapDB?.manifest.places);
+    if (isCargoJob(kind) && !delivery) return message("Tujuan belum tersedia di peta ini");
     $("board").close();
     navigation.guide(null);
     const home = kind === "visit";
@@ -441,13 +445,13 @@ for (const button of document.querySelectorAll("[data-job]"))
       z = drive.z;
       mode(true);
       facing = yaw = drive.yaw;
-      if (kind === "cargo") {
+      if (delivery) {
         cameraReach = 7.65;
-        job = { kind, pay: 85000, points: [[678, 2961]] };
-        navigation.guide({ x: 678, z: 2961, name: "Artos Mall" }, false, {
-          x,
-          z,
-        });
+        job = delivery;
+        const [a, b] = job.points[0];
+        navigation.guide({ x: a, z: b, name: job.destination }, false, { x, z });
+        if (kind === "cargo-temanggung")
+          message("Ekspedisi · Antar paket ke Temanggung dengan MPV. Berhenti saat tiba.");
       } else message("Uji jalan  ·  " + button.textContent.trim());
     }
   };
@@ -650,8 +654,8 @@ function updateJob(dt) {
   }
   const [a, b] = job.points[0],
     dist = Math.hypot(x - a, z - b),
-    cargo = job.kind === "cargo";
-  if (dist < (cargo ? 20 : 2.15) && (!ride || (cargo && Math.abs(speed) < 1))) {
+    cargo = isCargoJob(job.kind);
+  if (cargo ? cargoArrival(job, dist, ride, speed, play.kind, play.wanted) : dist < 2.15 && !ride) {
     job.points.shift();
     if (!job.points.length) {
       if (cargo) navigation.guide(null);
@@ -663,8 +667,10 @@ function updateJob(dt) {
   }
   const title = cargo
     ? dist < 20
-      ? "Berhenti di titik antar"
-      : "Antar paket ke Artos"
+      ? job.kind === "cargo-temanggung" && (!ride || play.kind !== "van")
+        ? "Kembali ke MPV untuk serah terima"
+        : "Berhenti di titik antar"
+      : "Antar paket ke " + job.destination
     : job.kind === "market"
       ? job.points.length === 2
         ? "Ambil jajanan di pasar"
@@ -675,7 +681,7 @@ function updateJob(dt) {
         Math.ceil(job.time) +
         " dtk";
   const angle = Math.atan2(a - x, z - b) + yaw;
-  if (cargo && dist > 20) activity("Antar paket ke Artos  ·  Ikuti GPS");
+  if (cargo && dist > 20) activity("Antar paket ke " + job.destination + "  ·  Ikuti GPS");
   else
     activity(
       title +
@@ -1100,6 +1106,9 @@ if (geo) {
     .init()
     .then((db) => {
       mapDB = db;
+      const hasTemanggung = Boolean(deliveryJob("cargo-temanggung", db.manifest.places));
+      progress.enableCargoTemanggung(hasTemanggung);
+      $("temanggungJob").hidden = !hasTemanggung;
       const locationName =
         new URLSearchParams(location.search).get("lokasi") ??
         (globalThis.lintasTiles ? "Borobudur" : "Magelang");

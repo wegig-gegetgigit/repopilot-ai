@@ -1,3 +1,5 @@
+import { photoStops } from "./downtown.js";
+const stops = new Set(photoStops.map((v) => v.name));
 // Persist completed transactions only. A reload never replays a mission reward.
 const jobs = ["sprint", "market", "visit", "harvest", "cargo", "ojek"];
 const key = "lj-progress-v1";
@@ -19,13 +21,24 @@ export function career(storage) {
       ? saved.visited.filter((v) => typeof v === "string").slice(0, 21)
       : [],
   );
+  const stamps = new Set(
+    Array.isArray(saved?.stamps)
+      ? saved.stamps.filter((name) => stops.has(name))
+      : [],
+  );
   let best = count(saved?.best),
     persistent = Boolean(saved);
   function save() {
     try {
       storage.setItem(
         key,
-        JSON.stringify({ cash, completed, visited: [...visited], best }),
+        JSON.stringify({
+          cash,
+          completed,
+          visited: [...visited],
+          stamps: [...stamps],
+          best,
+        }),
       );
       persistent = true;
     } catch {
@@ -42,6 +55,18 @@ export function career(storage) {
     },
     get persistent() {
       return persistent;
+    },
+    get stamps() {
+      return stamps.size;
+    },
+    stamped(name) {
+      return stamps.has(name);
+    },
+    stamp(name) {
+      if (!stops.has(name) || stamps.has(name)) return false;
+      stamps.add(name);
+      save();
+      return true;
     },
     get districts() {
       return visited.size;
@@ -79,8 +104,19 @@ export function career(storage) {
       cash = 20000;
       best = 0;
       visited.clear();
+      stamps.clear();
       for (const j of jobs) completed[j] = 0;
       save();
     },
   };
+}
+
+// One discovery point for the starting area, then one per district, photo stamp and job.
+export function journeyScore(progress) {
+  const points =
+    1 +
+    progress.districts +
+    progress.stamps +
+    Object.values(progress.completed).reduce((a, b) => a + b, 0);
+  return { level: 1 + Math.floor(points / 5), points: points % 5 };
 }

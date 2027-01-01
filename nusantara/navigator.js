@@ -1,11 +1,11 @@
-import { viewpoints } from "./downtown.js";
+import { viewpoints, corridor, photoStops, photoStop } from "./downtown.js";
 import { route, advance, drawPath } from "./gps.js";
 import { districtMap } from "./district-map.js";
 import { BX, BZ, extent } from "./borobudur.js";
 import { openMap, nearest } from "./geography.js";
 const $ = (id) => document.getElementById(id);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-export function navigatorUI(world, jump, notify) {
+export function navigatorUI(world, jump, notify, progress) {
   let db, target, atlas;
   const chooser = $("picker"),
     list = $("results"),
@@ -13,6 +13,7 @@ export function navigatorUI(world, jump, notify) {
     q = $("search");
   const radar = $("radar"),
     c = radar.getContext("2d");
+  c.scale(radar.width / 256, radar.height / 256);
   const label = (spot) => spot.name || spot.jenis;
   let path = [],
     stamp = 0,
@@ -80,6 +81,13 @@ export function navigatorUI(world, jump, notify) {
       .filter(Boolean)
       .join(" · ");
     info.append(text);
+    if (p.jenis === "ikon") {
+      const prompt = document.createElement("p");
+      prompt.textContent = progress.stamped(p.name)
+        ? "Cap foto sudah terkumpul."
+        : "Tekan P atau ikon kamera di dekat titik ini untuk mendapat cap foto.";
+      info.append(prompt);
+    }
     if (p.contoh) {
       const img = document.createElement("img");
       img.src = globalThis.lintasSigns?.[p.contoh] || "./data/" + p.contoh;
@@ -96,7 +104,9 @@ export function navigatorUI(world, jump, notify) {
     button(
       p.id === "relation/22176009"
         ? "Kunjungi candi"
-        : "Pindah ke jalan terdekat",
+        : p.jenis === "ikon"
+          ? "Kunjungi lokasi"
+          : "Pindah ke jalan terdekat",
       () => {
         chooser.close();
         jump(p.x, p.z, p.hub ? p.name : undefined, p.osm);
@@ -119,16 +129,22 @@ export function navigatorUI(world, jump, notify) {
     const term = q.value.trim().toLowerCase();
     list.replaceChildren();
     const kind = $("filter").value;
+    for (const b of document.querySelectorAll("#quick button"))
+      b.setAttribute("aria-pressed", String(kind === b.dataset.grup));
     const spots = db.places.filter(
       (p) =>
-        (!kind || p.grup === kind || p.jenis === kind) &&
+        (!kind ||
+          p.grup === kind ||
+          p.jenis === kind ||
+          (kind === "marketplace" && p.hub && p.name.startsWith("Pasar ")) ||
+          (kind === "mall" && p.hub && /City Hall|Mall/.test(p.name))) &&
         (!term || p.query.includes(term)),
     );
     spots.sort(
       (a, b) =>
         (term
-          ? Number(b.name.toLowerCase() === term) -
-            Number(a.name.toLowerCase() === term)
+          ? Number(b.name?.toLowerCase() === term) -
+            Number(a.name?.toLowerCase() === term)
           : 0) ||
         (term
           ? Number(b.id === "relation/22176009") -
@@ -138,18 +154,36 @@ export function navigatorUI(world, jump, notify) {
     );
     atlas.filter(term || kind ? spots.slice(0, 300) : []);
     $("count").textContent =
-      spots.length.toLocaleString("id-ID") + " hasil · urut terdekat";
+      spots.length.toLocaleString("id-ID") +
+      " hasil · " +
+      (kind === "ikon"
+        ? "Paspor Foto " + progress.stamps + "/" + photoStops.length
+        : "urut terdekat");
     let start = 0;
     function more() {
       for (const p of spots.slice(start, start + 40)) {
         const b = document.createElement("button");
+        const distance = dist(p, current);
+        const caption =
+          p.jenis === "ikon"
+            ? progress.stamped(p.name)
+              ? "✓ Dicap"
+              : "Belum dicap"
+            : p.patokan;
         b.textContent =
           label(p) +
           " · " +
-          p.patokan +
+          caption +
           " · " +
-          Math.round(dist(p, current)) +
-          " m";
+          (distance < 1000
+            ? Math.round(distance) + " m"
+            : (distance / 1000).toLocaleString("id-ID", {
+                maximumFractionDigits: 1,
+              }) + " km");
+        b.classList.toggle(
+          "stamped",
+          p.jenis === "ikon" && progress.stamped(p.name),
+        );
         b.onclick = () => choose(p);
         list.append(b);
       }
@@ -227,6 +261,9 @@ export function navigatorUI(world, jump, notify) {
     $("mapHint").textContent = target ? hint : "Ketuk untuk pasang pin";
     $("done").focus();
   };
+  radar.onkeydown = (e) => {
+    if (["Enter", " "].includes(e.key)) $("locate").click();
+  };
   radar.onclick = () => $("locate").click();
   for (const b of document.querySelectorAll("#quick button"))
     b.onclick = () => {
@@ -248,6 +285,11 @@ export function navigatorUI(world, jump, notify) {
     if (!db || (time - last < 140 && !$("goal").textContent.includes("Memuat")))
       return;
     last = time;
+    const stop = photoStop(x, z);
+    $("camera").classList.toggle(
+      "collect",
+      Boolean(stop && !progress.stamped(stop.name)),
+    );
     const { map } = world;
     const name = nearest(x, z, map.lines, (l) => !!l[6])?.line[6];
     const nearestPlace = db.hubs.reduce((a, b) =>
@@ -306,14 +348,15 @@ export function navigatorUI(world, jump, notify) {
     $("dist").classList.toggle("arrived", d < 8);
     $("dist").textContent =
       d > 1000 ? (d / 1000).toFixed(1) + " km" : Math.round(d) + " m";
-    c.fillStyle = "#17272b";
+    radar.parentElement.style.setProperty("--yaw", yaw + "rad");
+    c.fillStyle = "#557264";
     c.fillRect(0, 0, 256, 256);
     c.save();
     c.translate(128, 128);
     c.rotate(yaw);
     c.scale(1.2, 1.2);
     c.translate(-x, -z);
-    c.fillStyle = "#39494c";
+    c.fillStyle = "#314949";
     for (const [, , , points] of map.buildings) {
       if (Math.abs(points[0][0] - x) > 126 || Math.abs(points[0][1] - z) > 126)
         continue;
@@ -326,7 +369,7 @@ export function navigatorUI(world, jump, notify) {
       c.lineWidth = l[5] + 1;
       c.lineCap = "round";
       c.strokeStyle =
-        l[4] === "water" ? "#397296" : l[5] >= 6 ? "#c2c5ae" : "#647475";
+        l[4] === "water" ? "#397296" : l[5] >= 6 ? "#e6daba" : "#acba9e";
       c.beginPath();
       c.moveTo(l[0], l[1]);
       c.lineTo(l[2], l[3]);
@@ -372,8 +415,8 @@ export function navigatorUI(world, jump, notify) {
     c.arc(0, -Math.min(direct * 1.2, 111), 8, 0, 7);
     c.fill();
     c.restore();
-    c.fillStyle = "#fff";
-    c.strokeStyle = "#102734";
+    c.fillStyle = "#78efff";
+    c.strokeStyle = "#0b3041";
     c.lineWidth = 3;
     c.beginPath();
     c.moveTo(128, 110);
@@ -399,6 +442,11 @@ export function navigatorUI(world, jump, notify) {
     );
     db.hubs.splice(6, 0, { name: "Masjid Agung Kauman", x: -73, z: 12 });
     db.hubs.splice(2, 0, ...viewpoints.map((h) => ({ ...h })));
+    for (const v of corridor) {
+      const existing = db.hubs.find((h) => h.name === v.name);
+      if (existing) Object.assign(existing, v);
+      else db.hubs.push({ ...v });
+    }
     db.places = db.places.slice();
     for (const h of db.hubs) {
       h.hub = true;

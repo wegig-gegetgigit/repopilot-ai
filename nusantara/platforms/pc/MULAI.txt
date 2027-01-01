@@ -1,4 +1,4 @@
-LINTAS JAWA 0.10  /  MAGELANG – JOGJA
+LINTAS JAWA 0.11  /  MAGELANG – JOGJA
 Ekstrak ZIP, lalu jalankan Lintas-Jawa.exe di Windows 10 atau 11 x64.
 Aplikasi membuka game di browser bawaan lewat 127.0.0.1 di PC sendiri.
 Biarkan jendela konsol terbuka selama main. Tutup setelah selesai.

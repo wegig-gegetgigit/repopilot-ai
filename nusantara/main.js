@@ -1,5 +1,6 @@
-import { viewpoints } from "./downtown.js";
-import { career } from "./career.js";
+import { postcard } from "./postcard.js";
+import { viewpoints, corridor } from "./downtown.js";
+import { career, journeyScore } from "./career.js";
 import { ojek, point, pickup, destination, heading } from "./ojek.js";
 import { automaticProfile, profiles, pixelRatio } from "./performance.js";
 import { farmer, harvest, fieldWorker } from "./farm.js";
@@ -60,7 +61,7 @@ let gl;
 try {
   if (geo && !globalThis.DecompressionStream) throw Error("gzip unavailable");
   gl = new T.WebGLRenderer({
-    antialias: !low,
+    antialias: !low || profile === "balanced",
     powerPreference: low ? "low-power" : "default",
   });
 } catch (err) {
@@ -159,7 +160,7 @@ let mapDB,
   mapBusy = false,
   retryAt = 0;
 const guideRoad = geo ? guidance(scene) : null;
-const navigation = geo ? navigatorUI(world, teleport, message) : null;
+const navigation = geo ? navigatorUI(world, teleport, message, progress) : null;
 let inside = false,
   room,
   door,
@@ -206,7 +207,10 @@ function activity(text = "") {
   if ($("objective").textContent !== text) $("objective").textContent = text;
 }
 function finish(success = false) {
-  if (success && job) play.reward(job);
+  if (success && job) {
+    play.reward(job);
+    updateRank();
+  }
   if (job?.kind === "ojek") {
     passenger.reset();
     navigation.guide(null);
@@ -254,7 +258,20 @@ function punch() {
   if (geo && !loading && !ride && !inside && !panorama && extent(x, z) > 75)
     play.punch();
 }
+function updateRank() {
+  const { level, points } = journeyScore(progress);
+  $("rank").textContent = level;
+  $("xp").style.transform = "scaleX(" + points / 5 + ")";
+  $("experience").textContent =
+    "Level " +
+    level +
+    "  ·  " +
+    points +
+    "/5 XP   ·   Dapatkan XP dari misi, kecamatan baru dan Paspor Foto.";
+}
+updateRank();
 function renderRecord() {
+  updateRank();
   const total = progress.cleared;
   $("score").textContent = total + " / " + progress.total + " kegiatan selesai";
   $("areaScore").textContent = progress.districts + " / 21 kecamatan";
@@ -589,7 +606,7 @@ async function teleport(a, b, name, osm) {
       v = 11357;
       dir = Math.PI - 0.13;
     }
-    const view = viewpoints.find((h) => h.name === name);
+    const view = [...viewpoints, ...corridor].find((h) => h.name === name);
     if (view) {
       u = view.x;
       v = view.z;
@@ -639,6 +656,7 @@ async function teleport(a, b, name, osm) {
       }
     }
     if (mapDB.manifest.districts.includes(name)) progress.visit(name);
+    updateRank();
     play.setup(x, z, false, name?.startsWith("Sawah "));
     mode(false);
     yaw = facing = dir;
@@ -784,6 +802,7 @@ function rev() {
     panel.hidden &&
     !$("picker").open &&
     !$("board").open &&
+    !$("postcard").open &&
     !document.hidden &&
     $("audio").ariaPressed === "true";
   tone.frequency.setTargetAtTime(
@@ -853,14 +872,18 @@ function mode(on) {
   gait = 0;
   steering = 0;
   walkX = walkZ = 0;
-  $("ride").textContent = ride ? "F　Turun" : "F　Naik motor";
-  $("ride").dataset.mobile = ride ? "Turun" : "Naik motor";
+  document.body.classList.toggle("riding", ride);
+  $("ride").querySelector("span").textContent = ride ? "Turun" : "Naik";
+  $("ride").ariaLabel = ride ? "Turun (F)" : "Naik motor (F)";
+
   $("brake").hidden = !ride;
   keys.delete("brake");
-  $("run").textContent = ride ? "Gas" : "Lari";
-  $("tip").textContent = ride
-    ? "W / S　Gas & rem　·　A / D　Kemudi"
-    : "WASD　Jalan　·　Shift　Lari　·　Geser　Kamera";
+  $("run").querySelector("span").textContent = ride ? "Gas" : "Lari";
+  $("run").querySelector("kbd").textContent = ride ? "W" : "Shift";
+  $("tip").innerHTML = ride
+    ? "<kbd>W</kbd><kbd>S</kbd> Gas &amp; rem <kbd>A</kbd><kbd>D</kbd> Kemudi"
+    : "<kbd>WASD</kbd> Jalan <kbd>Geser</kbd> Kamera" +
+      (geo ? " <kbd>J</kbd> Misi" : "");
   $("speed").classList.toggle("walk", !ride);
 }
 function switchMode() {
@@ -942,6 +965,7 @@ $("eraseNo").onclick = () => $("erase").close();
 $("eraseYes").onclick = () => {
   $("erase").close();
   progress.reset();
+  updateRank();
   play.setup(x, z, true);
   $("reset").click();
 };
@@ -1030,7 +1054,42 @@ $("menu").onclick = $("close").onclick = () => {
   release();
   rev();
 };
+if (geo) {
+  const take = postcard({
+    gl,
+    scene,
+    cam,
+    progress,
+    subject: hero.body,
+    contact,
+    beacon,
+    arrows: guideRoad,
+    notify: message,
+    updateRank,
+  });
+  $("camera").onclick = () => {
+    if (
+      !world.map ||
+      inside ||
+      loading ||
+      !panel.hidden ||
+      document.querySelector("dialog[open]")
+    )
+      return;
+    keys.clear();
+    release();
+    take(x, z, night, ride);
+    rev();
+  };
+  $("postcard").addEventListener("close", () => {
+    rev();
+  });
+}
 onkeydown = (e) => {
+  if ($("postcard").open) {
+    if (e.code === "KeyP" && !e.repeat) $("postcard").close();
+    return;
+  }
   if ($("erase").open) return;
   if ($("board").open) {
     if (e.code === "KeyJ" && !e.repeat) $("board").close();
@@ -1047,6 +1106,7 @@ onkeydown = (e) => {
       $("picker").close();
     return;
   }
+  if (e.code === "KeyP" && geo && !e.repeat) return $("camera").click();
   if (e.code === "KeyM" && geo && panel.hidden) {
     $("locate").click();
     return;
@@ -1088,13 +1148,13 @@ const pad = $("pad");
 function stick(e) {
   if (joy !== e.pointerId) return;
   const r = pad.getBoundingClientRect();
-  dx = (e.clientX - r.left - r.width / 2) / 38;
-  dy = (e.clientY - r.top - r.height / 2) / 38;
+  dx = (e.clientX - r.left - r.width / 2) / Math.min(38, r.width * 0.39);
+  dy = (e.clientY - r.top - r.height / 2) / Math.min(38, r.width * 0.39);
   const len = Math.max(1, Math.hypot(dx, dy));
   dx /= len;
   dy /= len;
   pad.firstElementChild.style.transform =
-    "translate(" + dx * 35 + "px," + dy * 35 + "px)";
+    "translate(" + dx * r.width * 0.29 + "px," + dy * r.width * 0.29 + "px)";
 }
 function release() {
   joy = null;
@@ -1124,6 +1184,8 @@ function blocked(u, v, r = 0.28) {
     ([a, b, w, d]) => Math.abs(u - a) < w + r && Math.abs(v - b) < d + r,
   );
 }
+let energy = 1,
+  tired = false;
 function move(dt) {
   const side = clamp(
     dx +
@@ -1142,9 +1204,25 @@ function move(dt) {
   const braking = ride && keys.has("brake");
   const gas = ride && keys.has("run");
   const forward = braking ? 0 : gas ? 1 : input;
-  const boost =
+  let boost =
     (keys.has("run") && (!ride || input > 0.65)) || keys.has("ShiftLeft");
   const len = Math.hypot(side, forward);
+  if (geo) {
+    // Keep timed foot races independent from stamina left before the start.
+    const draining =
+      !ride &&
+      !panorama &&
+      job?.kind !== "sprint" &&
+      boost &&
+      !tired &&
+      len > 0.1;
+    const old = energy;
+    energy = clamp(energy + dt * (draining ? -1 / 32 : 1 / 9), 0, 1);
+    if (energy <= 0) tired = true;
+    if (energy >= 0.32) tired = false;
+    if (tired && !ride && job?.kind !== "sprint") boost = false;
+    if (old !== energy) $("energy").style.transform = "scaleX(" + energy + ")";
+  }
   clock += dt;
   breeze.value = clock;
   const van = play?.kind === "van";
@@ -1623,6 +1701,7 @@ function frame(t) {
     document.hidden ||
     $("picker").open ||
     $("board").open ||
+    $("postcard").open ||
     (geo && (!world.map || loading))
   ) {
     last = t;

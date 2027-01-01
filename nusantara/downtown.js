@@ -61,3 +61,89 @@ export const shops = new Map([
   [1094460494, [1, 11]],
   [530271361, [8, 12]],
 ]);
+
+// Roadside views in the corridor. Existing hub names get a better arrival
+// point without changing coordinates in the geographic export.
+export const corridor = [
+  {
+    name: "Terminal Muntilan",
+    x: 7240,
+    z: 11303,
+    yaw: -2.72,
+    tilt: 0.15,
+    inscription: "Deretan kios dan peron bus di belakang Jalan Pemuda.",
+  },
+  {
+    name: "Pasar Tempel",
+    x: 11753,
+    z: 18749,
+    yaw: -2.12,
+    tilt: 0.22,
+    inscription: "Pasar di tepi Jalan Magelang, dekat simpang arah Turi.",
+  },
+  {
+    name: "Sleman City Hall",
+    x: 15813,
+    z: 26924,
+    yaw: -0.99,
+    tilt: 0.37,
+    inscription: "Fasad mal di sisi timur Jalan Magelang.",
+  },
+  {
+    name: "Jombor",
+    x: 15865,
+    z: 29916,
+    yaw: -0.07,
+    tilt: 0.14,
+    inscription: "Terminal Jombor dekat Jalan Kebon Agung.",
+  },
+  {
+    name: "Jogja City Mall",
+    x: 15703.14,
+    z: 30522.62,
+    yaw: -1.66,
+    tilt: 0.38,
+    inscription: "Sisi Jalan Kutu Patran di barat kompleks mal.",
+  },
+  {
+    name: "Tugu Jogja",
+    x: 16458,
+    z: 33845,
+    yaw: -1.144,
+    tilt: 0.54,
+    inscription:
+      "Tugu Pal Putih di simpang Jalan Diponegoro dan Jalan Margo Utomo.",
+  },
+  {
+    name: "Malioboro",
+    x: 16347.9,
+    z: 34955,
+    yaw: 0.55,
+    tilt: 0.19,
+    inscription: "Selasar dan deretan toko di sisi barat Jalan Malioboro.",
+  },
+  {
+    name: "Benteng Vredeburg",
+    x: 16305,
+    z: 35751.1,
+    yaw: -1.596,
+    tilt: 0.32,
+    inscription:
+      "Jembatan dan gerbang barat benteng, dilihat dari arah Jalan Margo Mulyo.",
+  },
+];
+
+// A stamp records the photographer's position, independent of camera direction.
+export const photoStops = [...viewpoints, ...corridor];
+export function photoStop(x, z) {
+  let nearest = null,
+    range = 12;
+  for (const place of photoStops) {
+    const d = Math.hypot(x - place.x, z - place.z);
+    if (d <= range) {
+      nearest = place;
+      range = d;
+    }
+  }
+  return nearest;
+}

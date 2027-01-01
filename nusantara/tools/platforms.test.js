@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { automaticProfile, pixelRatio, profiles } from "../performance.js";
-import { career } from "../career.js";
+import { career, journeyScore } from "../career.js";
 import { ojek, pickup, destination, point } from "../ojek.js";
 import { Scene } from "three";
 
@@ -82,4 +82,40 @@ test("ride requires stops, runs both animations, and resets on cancel", () => {
   assert.equal(result.done, true);
   passenger.reset();
   assert.equal(tick(destination).target, pickup);
+});
+
+test("explorer level uses saved job counts and unique district visits", () => {
+  const c = career(null);
+  assert.deepEqual(journeyScore(c), { level: 1, points: 1 });
+  c.visit("Salam");
+  c.visit("Salam");
+  c.reward({ kind: "market", pay: 26000 });
+  c.reward({ kind: "market", pay: 26000 });
+  assert.deepEqual(journeyScore(c), { level: 1, points: 4 });
+  c.reward({ kind: "cargo", pay: 85000 });
+  assert.deepEqual(journeyScore(c), { level: 2, points: 0 });
+  c.reset();
+  assert.deepEqual(journeyScore(c), { level: 1, points: 1 });
+});
+
+test("photo passport upgrades earlier saves and awards XP once per real stop", () => {
+  let data = JSON.stringify({
+    cash: 41000,
+    completed: { market: 1 },
+    visited: ["Salam"],
+  });
+  const store = { getItem: () => data, setItem: (k, v) => (data = v) };
+  const c = career(store);
+  assert.equal(c.stamps, 0);
+  assert.equal(c.stamp("not a stop"), false);
+  assert.equal(c.stamp("Tugu Jogja"), true);
+  assert.equal(c.stamp("Tugu Jogja"), false);
+  assert.equal(c.stamp("Pecinan"), true);
+  const loaded = career(store);
+  assert.equal(loaded.stamps, 2);
+  assert.ok(loaded.stamped("Tugu Jogja"));
+  assert.equal(loaded.cash, 41000);
+  assert.deepEqual(journeyScore(loaded), { level: 2, points: 0 });
+  loaded.reset();
+  assert.equal(career(store).stamps, 0);
 });

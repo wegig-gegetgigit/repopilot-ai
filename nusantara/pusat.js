@@ -27,11 +27,17 @@ const signs = [
   ["JL. ALUN-ALUN BARAT", "KOTA MAGELANG", "#126347"],
   ["JL. PEMUDA", "KOTA MAGELANG", "#126347"],
   ["MENARA AIR", "M A G E L A N G", "#473a32"],
+  ["VREDEBURG", "Y O G Y A K A R T A", "#493c2f"],
+  ["JL. MALIOBORO", "KOTA YOGYAKARTA", "#085941"],
+  ["JL. DIPONEGORO", "KOTA YOGYAKARTA", "#085941"],
+  ["PASAR TEMPEL", "S L E M A N", "#155d50"],
+  ["TERMINAL MUNTILAN", "M A G E L A N G", "#235580"],
+  ["TERMINAL JOMBOR", "S L E M A N", "#235580"],
 ];
 let atlas;
-function label(p, i, x, y, z, w, h, angle = 0) {
+export function label(p, i, x, y, z, w, h, angle = 0) {
   if (!atlas) {
-    const t = paint(1024, 1024, (c) => {
+    const t = paint(1024, 1536, (c) => {
       for (const [j, [title, sub, bg]] of signs.entries()) {
         c.save();
         c.translate((j % 2) * 512, Math.floor(j / 2) * 112);
@@ -69,7 +75,7 @@ function label(p, i, x, y, z, w, h, angle = 0) {
     uv.setXY(
       j,
       ((i % 2) * 512 + 2 + 508 * uv.getX(j)) / 1024,
-      1 - (Math.floor(i / 2) * 112 + 110 - 108 * uv.getY(j)) / 1024,
+      1 - (Math.floor(i / 2) * 112 + 110 - 108 * uv.getY(j)) / 1536,
     );
 }
 function lamp(p, map, lights, x, z) {

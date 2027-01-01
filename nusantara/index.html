@@ -21,11 +21,58 @@
       <button onclick="location.reload()">Muat ulang</button>
     </section>
     <main>
-      <div class="card mission">
-        <div class="line">
-          <div>
-            <small>LINTAS &nbsp;/&nbsp; JAWA</small>
+      <section class="mission" aria-label="Perjalanan">
+        <div class="player">
+          <div class="seal">
+            <svg viewBox="0 0 80 80" aria-hidden="true">
+              <defs>
+                <linearGradient id="sky" x2="0" y2="1">
+                  <stop stop-color="#175162" />
+                  <stop offset=".58" stop-color="#ffc874" />
+                  <stop offset="1" stop-color="#df742c" />
+                </linearGradient>
+                <clipPath id="disc"><circle cx="40" cy="40" r="35" /></clipPath>
+              </defs>
+              <circle
+                cx="40"
+                cy="40"
+                r="38"
+                fill="#102329"
+                stroke="#ffdb94"
+                stroke-width="2"
+              />
+              <g clip-path="url(#disc)">
+                <rect width="80" height="80" fill="url(#sky)" />
+                <circle cx="48" cy="31" r="14" fill="#fff0b3" />
+                <path
+                  d="M0 45 14 39 19 40 34 29 40 30 48 38 52 38 61 43 80 38V80H0Z"
+                  fill="#66706a"
+                />
+                <path
+                  fill="#243e43"
+                  d="M0 51 19 43 33 31 30 40 42 36 63 48 80 42V80H0Z"
+                />
+                <path
+                  fill="#0c2125"
+                  d="M0 46 19 51 23 47 25 37 27 47 34 51 39 49V44H42Q43 34 46 34L47 24 49 34Q53 35 54 44H57V48H60V51L80 44V80H0Z"
+                />
+                <path
+                  stroke="#ffdb94"
+                  fill="none"
+                  d="M16 25q3-1 5 2 1-3 5-3m-2-5 4 1 4-2M34 52h28M38 48h20M41 44h13"
+                />
+              </g>
+              <circle cx="40" cy="40" r="35" stroke="#e6c692" fill="none" />
+            </svg>
+            <span id="rank" title="Level jelajah">1</span>
+          </div>
+          <div class="stats">
             <h1 id="place">Alun-Alun Magelang</h1>
+            <div class="meter" title="Stamina"><span id="energy"></span></div>
+            <div class="meter xp" title="Pengalaman jelajah">
+              <span id="xp"></span>
+            </div>
+            <div id="wallet" hidden></div>
           </div>
         </div>
         <div class="task">
@@ -33,17 +80,39 @@
           ><strong id="dist"></strong>
         </div>
         <div class="track"><i></i></div>
-      </div>
-      <nav>
-        <button id="jobs" title="Aktivitas (J)">
-          <svg viewBox="0 0 24 24">
-            <path d="M5 21V4m0 1c5-6 9 5 15-1v11c-6 5-10-6-15 0" /></svg
-          ><span>Aktivitas</span>
-        </button>
-        <button id="locate" aria-label="Buka peta" title="Peta (M)">
+        <div id="stars" hidden></div>
+        <div id="objective" hidden></div>
+      </section>
+      <div class="compass">
+        <canvas
+          id="radar"
+          width="384"
+          height="384"
+          role="button"
+          aria-label="Buka peta"
+          tabindex="0"
+        ></canvas>
+        <div class="north"><span>U</span></div>
+        <button id="locate" title="Peta (M)" aria-label="Buka peta (M)">
           <svg viewBox="0 0 24 24">
             <path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15m6-12v15" /></svg
-          ><span>Peta</span>
+          ><kbd>M</kbd>
+        </button>
+      </div>
+      <nav>
+        <button id="camera" aria-label="Ambil foto (P)" title="Paspor Foto (P)">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M3 7h4l2-3h6l2 3h4a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"
+            />
+            <circle cx="12" cy="13" r="4.1" />
+            <path d="M18 10h.1" />
+          </svg>
+        </button>
+        <button id="jobs" aria-label="Aktivitas" title="Aktivitas (J)">
+          <svg viewBox="0 0 24 24">
+            <path d="M5 21V4m0 1c5-6 9 5 15-1v11c-6 5-10-6-15 0" /></svg
+          ><span>Misi</span>
         </button>
         <button id="sun" aria-label="Ganti siang malam">
           <svg viewBox="0 0 24 24">
@@ -79,11 +148,12 @@
         <button id="reset">Ulang dari awal</button>
         <a href="./atlas.html">Atlas geografis ↗</a>
         <p class="help">
-          Tekan Q untuk memukul. Dekati warga untuk menyapa (E) dan pilih
-          balasan 1 atau 2 atau tahan R untuk merampok. Dekati motor atau mobil
-          lalu tekan G untuk mengambilnya. Tekan F untuk turun saat pelan. Buka
-          Peta (M) untuk ke pasar. Tekan B di depan lapak untuk belanja. Tekan J
-          untuk aktivitas dan H di depan pintu rumah warga.
+          Tekan P atau ikon kamera untuk memotret. Tekan Q untuk memukul. Dekati
+          warga untuk menyapa (E) dan pilih balasan 1 atau 2 atau tahan R untuk
+          merampok. Dekati motor atau mobil lalu tekan G untuk mengambilnya.
+          Tekan F untuk turun saat pelan. Buka Peta (M) untuk ke pasar. Tekan B
+          di depan lapak untuk belanja. Tekan J untuk aktivitas dan H di depan
+          pintu rumah warga.
         </p>
         <button id="close">Lanjut main</button>
         <button id="deleteSave" hidden>Hapus progres…</button>
@@ -93,16 +163,19 @@
         <button id="aerial">Panorama</button>
         <button id="summit">Ke stupa</button>
       </div>
-      <div id="stars" hidden></div>
       <div id="routine" hidden></div>
-      <div id="objective" hidden></div>
-      <div id="wallet" hidden></div>
-      <button id="punch" hidden aria-label="Pukul (Q)" title="Pukul (Q)">
+      <button
+        id="punch"
+        class="orb"
+        hidden
+        aria-label="Pukul (Q)"
+        title="Pukul (Q)"
+      >
         <svg viewBox="0 0 24 24">
           <path
             d="M5 14 3 9q0-2 2-2l1 1V5a2 2 0 0 1 4 0v3-5a2 2 0 0 1 4 0v5-4a2 2 0 0 1 4 0v5-3a2 2 0 0 1 4 0v7l-3 5v4H9v-4l-4-4ZM6 8l2 3h5a2 2 0 0 1 0 4h-3"
           /></svg
-        >Q
+        ><kbd>Q</kbd><span>Pukul</span>
       </button>
       <div id="replies" hidden>
         <b id="localName"></b><button id="reply1"></button
@@ -116,16 +189,42 @@
         <button id="rob" hidden>R　Tahan · Rampok</button>
         <button id="seize" hidden>G　Ambil kendaraan</button>
       </div>
-      <div class="bottom">
-        <div id="speed" class="card"></div>
-        <div id="tip">WASD　Jalan　·　Shift　Lari　·　Geser　Kamera</div>
-        <button id="ride">F　Naik motor</button>
-      </div>
+      <div id="speed"></div>
+      <div id="tip"></div>
+      <button id="ride" class="orb">
+        <svg viewBox="0 0 40 40" class="foot">
+          <circle cx="8" cy="27" r="5.6" />
+          <circle cx="32" cy="27" r="5.6" />
+          <path
+            d="M2 24Q1 17 9 17H15L18 23H22L27 13 24 8H20M27 13 32 27M26 10H32V15H28M5 14H15M9 27H22Q24 21 29 20H35"
+          />
+        </svg>
+        <svg viewBox="0 0 32 32" class="driving">
+          <path d="M16 4H5v24h11m-3-12h15l-6-6m6 6-6 6" />
+        </svg>
+        <kbd>F</kbd><span>Naik</span>
+      </button>
       <div id="pad"><div></div></div>
-      <button id="brake" hidden>Rem</button>
-      <button id="run">Lari</button>
-      <div id="msg" hidden></div>
-      <canvas id="radar" width="256" height="256"></canvas>
+      <button id="brake" class="orb" hidden>
+        <svg viewBox="0 0 32 32">
+          <circle cx="16" cy="16" r="10" />
+          <path d="M5 7Q-2 16 5 25M27 7Q34 16 27 25M16 10v7m0 4v.4" /></svg
+        ><kbd>S</kbd><span>Rem</span>
+      </button>
+      <button id="run" class="orb">
+        <svg viewBox="0 0 32 32" class="foot">
+          <circle cx="21" cy="5" r="3" fill="currentColor" stroke="none" />
+          <path
+            d="m6 15 5-6 7 2 5 6 5-3m-10-3-5 8 7 3-1 7M3 25l5-1 5-5"
+            stroke-width="3.2"
+          />
+        </svg>
+        <svg viewBox="0 0 32 32" class="driving">
+          <path d="m6 17 10-10 10 10M6 25l10-10 10 10" stroke-width="4" />
+        </svg>
+        <kbd>Shift</kbd><span>Lari</span>
+      </button>
+      <div id="msg" role="status" hidden></div>
       <a
         id="credit"
         href="https://www.openstreetmap.org/copyright"
@@ -134,11 +233,31 @@
         >© OpenStreetMap contributors · SRTM</a
       >
     </main>
+    <dialog id="postcard" aria-label="Paspor Foto">
+      <header>
+        <small>PASPOR FOTO</small><b id="stampCount"></b
+        ><button id="backToGame" aria-label="Kembali ke game" autofocus>
+          ✕
+        </button>
+      </header>
+      <canvas id="print" width="1" height="1" role="img"></canvas>
+      <footer>
+        <div>
+          <b id="stampTitle"></b>
+          <div id="stampInfo"></div>
+        </div>
+        <button id="albumMap">Lihat lokasi</button
+        ><a id="saveImage" hidden>Unduh JPG</a>
+      </footer>
+      <small id="androidShot" hidden
+        >Gunakan tangkapan layar HP untuk menyimpan foto.</small
+      >
+    </dialog>
     <dialog id="erase">
       <h2>Hapus progres lokal?</h2>
       <p>
-        Saldo akan kembali ke Rp20.000. Rekor sprint dan riwayat kegiatan serta
-        kecamatan akan hilang.
+        Saldo akan kembali ke Rp20.000. Semua cap foto akan dihapus. Rekor
+        sprint dan riwayat kegiatan serta kecamatan akan hilang.
       </p>
       <button id="eraseNo" autofocus>Batal</button
       ><button id="eraseYes">Hapus progres</button>
@@ -146,7 +265,7 @@
     <dialog id="board">
       <header>
         <div>
-          <small>MAGELANG &nbsp; / &nbsp; KEGIATAN</small>
+          <small>LINTAS JAWA &nbsp; / &nbsp; MAGELANG – JOGJA</small>
           <h2>Aktivitas</h2>
         </div>
         <button id="dismiss" aria-label="Tutup">✕</button>
@@ -156,6 +275,7 @@
         <progress id="scoreBar" max="6" value="0"></progress>
         <span id="areaScore"></span><span id="record"></span>
       </div>
+      <p id="experience"></p>
       <div class="choices">
         <button data-job="sprint">
           <em>01</em

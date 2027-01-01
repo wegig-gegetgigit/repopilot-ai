@@ -1,3 +1,4 @@
+import { gateId, landmarks } from "./lintasan.js";
 import { shops as storefronts, shrineId } from "./downtown.js";
 import { waterTower, shopFront, liong, promenade } from "./pusat.js";
 import { riceField, paddy } from "./paddy.js";
@@ -168,6 +169,9 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
         c.fill();
       }
     c.restore();
+    stroke(c, [16481.68, 33834.2, 16481.68, 33834.3], 22, "#ffff00");
+    stroke(c, [7240, 11294, 7240, 11319], 40, "#ff7700");
+    stroke(c, [15872, 29901, 15868, 29917], 35, "#ff7700");
     stroke(c, [8, -17, 8, -17.2], 20, "#ffff00");
     stroke(c, [116, 28, 116, 28.2], 22, "#ffff00");
     // Draw narrower ways first. End markings at junctions, not through other lanes.
@@ -362,7 +366,9 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
  vec3 roadBed=mix(tarmac,gravel,smoothstep(.08,.18,m.g));
  roadBed=mix(roadBed,concrete,smoothstep(.26,.4,m.g));
  vec3 surface=mix(lawn,mix(roadBed,pavement,smoothstep(.65,.92,m.g)),m.r);
- surface=mix(surface,mix(vec3(.048,.185,.21),vec3(.61,.59,.51),m.r),smoothstep(.13,.79,m.b));
+ float ripples=sin(field.y*24.+rough*120.+field.x*3.)*.024;
+ vec3 water=vec3(.04,.126,.132)+vec3(.49,.54,.58)*(rough*.43+ripples+pow(clamp(tarmac.r*2.8,0.,1.),3.)*.38);
+ surface=mix(surface,mix(water,vec3(.61,.59,.51),m.r),smoothstep(.13,.79,m.b));
  vec2 lightMask=texture2D(shadeTex,vMapUv).rg;
  diffuseColor.rgb=surface*mix(vec3(1.),vec3(.24,.29,.37),lightMask.r*(1.-terrainWet*.58));
  `,
@@ -480,19 +486,36 @@ function buildings(map, root, x, z, r, low) {
     attrs = {},
     id,
   ] of map.buildings) {
+    if (ring.length < 3) continue;
     const store = storefronts.get(id);
     const kauman = id === 530271353;
     const mall = attrs.shop === "mall";
-    const h = store
-      ? 7.2 + (id % 3) * 0.32
-      : kauman
-        ? 6.4
-        : mall && recordedHeight === 3.3 && !attrs["building:levels"]
-          ? id === 702065456
-            ? 17
-            : 12.5
-          : recordedHeight;
-    if (ring.length < 3) continue;
+    const station =
+      attrs.amenity === "bus_station" ||
+      (name === "Terminal" &&
+        Math.hypot(ring[0][0] - 7247, ring[0][1] - 11304) < 190);
+    const market = attrs.amenity === "marketplace";
+    const isShop =
+      station ||
+      market ||
+      ["restaurant", "cafe", "fast_food", "bank", "pharmacy"].includes(
+        attrs.amenity,
+      ) ||
+      /^(toko |warung |bakmi |rumah makan |batik |apotek |kios |optik )/i.test(
+        name || "",
+      );
+    const h =
+      market && recordedHeight === 3.3
+        ? 5.4
+        : store
+          ? 7.2 + (id % 3) * 0.32
+          : kauman
+            ? 6.4
+            : mall && recordedHeight === 3.3 && !attrs["building:levels"]
+              ? id === 702065456
+                ? 17
+                : 12.5
+              : recordedHeight;
     let mx = 0,
       mz = 0,
       min = Infinity,
@@ -511,7 +534,7 @@ function buildings(map, root, x, z, r, low) {
     const d = distance(mx, mz, x, z) - radius;
     if (d > r + 10) continue;
     walls.push([mx, mz, ring, radius]);
-    if (id === shrineId) continue;
+    if (id === shrineId || id === gateId) continue;
     const seed = hash(id || mx, mz),
       close = d < (low ? 49 : 83);
     const shop =
@@ -524,6 +547,7 @@ function buildings(map, root, x, z, r, low) {
       );
     const business = !!(
       store ||
+      isShop ||
       shop ||
       attrs.shop ||
       [
@@ -556,7 +580,7 @@ function buildings(map, root, x, z, r, low) {
             ]),
       1.67,
     );
-    const way = close && nearest(mx, mz, roads);
+    const way = (close || (business && d < 104)) && nearest(mx, mz, roads);
     const door =
       close &&
       entrances.find(
@@ -565,11 +589,21 @@ function buildings(map, root, x, z, r, low) {
           ring.some(([u, v]) => u === a && v === b),
       );
     const target =
-      id === 702065456
-        ? [681, 2973]
-        : id === 366902112
-          ? [7186, 11362]
-          : door || (way ? [way.x, way.z] : [x, z]);
+      id === 189847426
+        ? [7240, 11303]
+        : id === 121297861
+          ? [15865, 29916]
+          : id === 619127064
+            ? [11769, 18763]
+            : id === 1092499643
+              ? [15813, 26924]
+              : id === 608602428
+                ? [15703.14, 30522.62]
+                : id === 702065456
+                  ? [681, 2973]
+                  : id === 366902112
+                    ? [7186, 11362]
+                    : door || (way ? [way.x, way.z] : [x, z]);
     const signed =
       T.ShapeUtils.area(ring.map((a) => new T.Vector2(...a))) > 0 ? 1 : -1;
     const edges = ring.map(([a, b], i) => {
@@ -798,7 +832,15 @@ function buildings(map, root, x, z, r, low) {
       }
       if (mall && len > 1) {
         const floorY = map.height(middleX, middleZ) - 0.22;
-        const accent = tint(id === 702065456 ? 0x97432e : 0x254862),
+        const accent = tint(
+            id === 702065456
+              ? 0x97432e
+              : id === 1092499643
+                ? 0xa37d48
+                : id === 608602428
+                  ? 0x694439
+                  : 0x254862,
+          ),
           dark = tint(0x21343c),
           ivory = tint(0xe5ddc8);
         const fl = Math.max(2, Math.round(h / 4.2)),
@@ -855,6 +897,43 @@ function buildings(map, root, x, z, r, low) {
               : primary)
         ) {
           const mid = id === 366902112 ? 8 : len / 2;
+          if (id === 608602428 || id === 1092499643) {
+            // Deep piers across the street-facing mall elevation.
+            const count = Math.ceil(len / 6.3);
+            for (let j = 0; j <= count; j++) {
+              const c = (j * len) / count;
+              strip(c - 0.51, c + 0.51, floorY, top - 0.1, 0.69, 0.86, ivory);
+              strip(
+                c - 0.67,
+                c + 0.67,
+                floorY,
+                floorY + 1.12,
+                0.84,
+                0.91,
+                accent,
+              );
+              strip(
+                c - 0.77,
+                c + 0.77,
+                top - 2.46,
+                top - 1.9,
+                0.86,
+                0.92,
+                ivory,
+              );
+              if (id === 608602428)
+                for (const a of [-0.28, 0, 0.28])
+                  face(
+                    frames,
+                    c + a - 0.036,
+                    c + a + 0.036,
+                    floorY + 1.12,
+                    top - 2.46,
+                    0.701,
+                    accent,
+                  );
+            }
+          }
           map.aprons.push([p(0, 0), p(len, 0), p(len, 0, 16), p(0, 0, 16)]);
           for (const side of [-1, 1]) {
             const c = mid + side * 7;
@@ -995,7 +1074,11 @@ function buildings(map, root, x, z, r, low) {
       const trim = tint(
         [0x443225, 0x2c413c, 0x4f3b2e, 0x625648][Math.floor(seed * 4)],
       );
-      const renderShop = business && primary && len > 2.1 && d < 104;
+      const renderShop =
+        business &&
+        (primary || ((station || market) && len > 5)) &&
+        len > 2.1 &&
+        d < 104;
       if (detailed && primary && way) {
         const setback = Math.min(
           7,
@@ -1080,6 +1163,26 @@ function buildings(map, root, x, z, r, low) {
           strip(0.125, 0.26, y, y + 0.056, 0.204, 0.16, plinth);
         if (!pitched) strip(0, len, top - 0.065, top + 0.19, 0.19, 0.36, chalk);
         if (primary) {
+          if (!business && d < 35 && seed > 0.44 && len > 4 && pitched) {
+            // Bamboo sun shades mounted just beneath the clay eaves.
+            const a = 0.5,
+              b = Math.min(len - 0.4, a + width * 1.42),
+              y = base + Math.min(2.85, step - 0.35);
+            const slats = 5 + (id % 10);
+            strip(a - 0.08, b + 0.08, y, y + 0.081, 0.5, 0.23, trim);
+            for (let j = 0; j < slats; j++)
+              face(
+                frames,
+                a,
+                b,
+                y - 0.062 * (j + 1),
+                y - 0.062 * j - 0.009,
+                0.43,
+                tint(j % 2 ? 0xd0ac77 : 0xb38558),
+              );
+            for (const x of [a + 0.12, b - 0.12])
+              face(frames, x, x + 0.026, y - 0.062 * slats, y, 0.447, trim);
+          }
           if (!business) {
             const count = Math.min(21, Math.floor((len - 0.8) / 0.34));
             for (let i = 0; i < count; i++) {
@@ -1158,12 +1261,76 @@ function buildings(map, root, x, z, r, low) {
             awning,
           );
           strip(-0.1, len + 0.1, y - 0.47, y - 0.26, 1.17, 0.065, awning);
-          if (shop?.name || name)
+          // Layered fabric valances, shop blinds, display rails, external lighting.
+          if (d < 39 && len > 3) {
+            const stripes = Math.min(90, Math.ceil(len / 0.36));
+            for (let j = 0; j < stripes; j++) {
+              const l = (j * len) / stripes,
+                r = l + (0.99 * len) / stripes;
+              if (j % 2 === 0) {
+                const linen = tint(0xe9dabe);
+                frames.quad(
+                  p(l, y + 0.011),
+                  p(r, y + 0.011),
+                  p(r, y - 0.25, 1.17),
+                  p(l, y - 0.25, 1.17),
+                  linen,
+                );
+                face(frames, l, r, y - 0.47, y - 0.26, 1.176, linen);
+              }
+            }
+            for (let j = 0; j < n; j++) {
+              const a = j * width,
+                b = a + width;
+              face(
+                litWindows,
+                a + 0.22,
+                b - 0.22,
+                y - 0.21,
+                y - 0.112,
+                0.34,
+                tint(0xf0da9b),
+              );
+              if (market || /batik|kain|busana/i.test(name || "")) {
+                strip(
+                  a + 0.11,
+                  b - 0.11,
+                  base + 2.12,
+                  base + 2.19,
+                  0.61,
+                  0.08,
+                  trim,
+                );
+                for (let i = 0; i < 6; i++) {
+                  const l = a + 0.19 + (i * (width - 0.32)) / 6,
+                    r = l + (width - 0.38) / 6;
+                  const fabric = tint(
+                    [0x34545b, 0x80362a, 0xd2b58a, 0xa37335, 0x3f363d][
+                      (id + i + j) % 5
+                    ],
+                  );
+                  face(frames, l, r, base + 0.48, base + 2.13, 0.51, fabric);
+                  for (let k = 0; k < 3; k++)
+                    face(
+                      frames,
+                      l,
+                      r,
+                      base + 0.61 + 0.12 * k,
+                      base + 0.65 + 0.12 * k,
+                      0.517,
+                      tint(0xdab571),
+                    );
+                }
+              }
+            }
+          }
+          if (primary && (shop?.name || name))
             signs.push({
               p,
               len,
               y,
-              label: shop?.name || name,
+              label:
+                id === 189847426 ? "TERMINAL MUNTILAN" : shop?.name || name,
               id,
               shop,
               signed,
@@ -1171,6 +1338,20 @@ function buildings(map, root, x, z, r, low) {
         }
       }
       if (!detailed && d > 108) continue;
+      // Keep a readable silhouette and floor bands beyond the detailed mesh.
+      if (!detailed && len > 2.4 && d < 92) {
+        face(frames, 0, len, top - 0.23, top, 0.055, trim);
+        for (let f = 1; f < Math.min(6, levels); f++)
+          face(
+            frames,
+            0,
+            len,
+            base + f * step - 0.18,
+            base + f * step,
+            0.036,
+            plinth,
+          );
+      }
       if (detailed) {
         strip(
           -0.05,
@@ -1675,6 +1856,7 @@ function details(map, root, x, z, low, trees) {
       cyl(props, a, y + 0.5, b, 0.19, 1, 0.19, 0x53574d);
   }
   const used = [];
+  const streetNames = new Set();
   for (const l of map.lines) {
     const [a, b, u, v, type, width] = l;
     const len = Math.hypot(u - a, v - b);
@@ -1898,10 +2080,44 @@ function details(map, root, x, z, low, trees) {
       const r = width / 2 + 0.92;
       const A = j + nx * side * r,
         B = k + nz * side * r;
+      // Leave sight lines open at entrances and on the Tugu approach.
+      if (
+        distance(A, B, 15707, 30525) < 16 ||
+        distance(A, B, 15822, 26912) < 15 ||
+        distance(A, B, 16457, 33844) < 6
+      )
+        continue;
       if (A > 135 && A < 156 && B > 22 && B < 45) continue;
       if (Math.abs(A + 32) < 5 && Math.abs(B - 50) < 15) continue;
       const roadHit = nearest(A, B, map.lines, (o) => o !== l);
       if (roadHit && roadHit.d < roadHit.line[5] / 2 + 0.32) continue;
+      // Reuse the existing atlas, one plaque per named street on a clear verge.
+      if (
+        width >= 5 &&
+        t === 5 &&
+        l[6] &&
+        !heritage(l) &&
+        len > 17 &&
+        streetNames.size < 5 &&
+        !streetNames.has(l[6]) &&
+        !map.solids.blocked(A, B, 0.55) &&
+        Math.hypot(A, B) > 125 &&
+        Math.hypot(A - 16482, B - 33834) > 55
+      ) {
+        streetNames.add(l[6]);
+        signs.push({
+          a: A,
+          b: B,
+          theta: Math.atan2(j - A, k - B),
+          street: true,
+          spot: {
+            name: l[6].replace(/^Jalan /, "Jl. "),
+            jenis: "",
+            id: "way/" + l[10],
+          },
+        });
+        continue;
+      }
       if (t % 33 < 11 && l[9]?.lit !== "no")
         pole(A, B, angle + (side > 0 ? Math.PI : 0), "street_lamp");
       else tree(A, B, 0.83 + seed * 0.52);
@@ -1954,11 +2170,25 @@ function details(map, root, x, z, low, trees) {
     signs.push({ a, b, theta, spot });
   }
   if (signs.length) {
+    // Stay inside a 4096-pixel texture even on crowded commercial streets.
+    signs.length = Math.min(64, signs.length);
     const rows = Math.ceil(signs.length / 2);
     const atlas = paint(1024, 128 * rows, (c) => {
-      signs.forEach(({ spot }, i) => {
+      signs.forEach(({ spot, street }, i) => {
         const a = 512 * (i % 2),
           b = Math.floor(i / 2) * 128;
+        if (street) {
+          c.fillStyle = "#105343";
+          c.fillRect(a, b, 512, 128);
+          c.strokeStyle = "#eee5c8";
+          c.lineWidth = 4;
+          c.strokeRect(a + 6, b + 6, 500, 116);
+          c.textAlign = "center";
+          c.fillStyle = "#fff9e3";
+          c.font = "bold 58px sans-serif";
+          c.fillText(spot.name.toUpperCase(), a + 256, b + 84, 474);
+          return;
+        }
         const id = Number(spot.id.split("/")[1]);
         c.fillStyle =
           ["#a92c22", "#005c54", "#143a63", "#5a222d"][id % 4] || "#253346";
@@ -1976,7 +2206,7 @@ function details(map, root, x, z, low, trees) {
     });
     atlas.anisotropy = 8;
     const batch = new Batch();
-    signs.forEach(({ a, b, theta }, i) => {
+    signs.forEach(({ a, b, theta, street }, i) => {
       const y = map.height(a, b);
       const point = (x, z) => [
         a + x * Math.cos(theta),
@@ -1993,8 +2223,22 @@ function details(map, root, x, z, low, trees) {
         white,
         [u, v, u + 0.5, v + 1 / rows],
       );
-      map.solids.post(a, b, i % 3 === 0 ? 0.52 : 0.12);
-      cyl(props, a, y + 1.37, b, 0.071, 2.74, 0.071, 0x484538);
+      // A second face keeps type legible from the back of a panel.
+      const back = (w, h) => {
+        const [X, Y, Z] = point(w, h);
+        return [X - 0.029 * Math.sin(theta), Y, Z - 0.029 * Math.cos(theta)];
+      };
+      batch.quad(
+        back(1.32, 2.17),
+        back(-1.32, 2.17),
+        back(-1.32, 2.86),
+        back(1.32, 2.86),
+        white,
+        [u, v, u + 0.5, v + 1 / rows],
+      );
+      map.solids.post(a, b, !street && i % 3 === 0 ? 0.52 : 0.12);
+      cyl(props, a, y + 1.084, b, 0.071, 2.17, 0.071, 0x484538);
+      if (street) return;
       const shade = group(props, a, y, b);
       shade.rotation.y = theta;
       box(
@@ -2164,6 +2408,7 @@ function details(map, root, x, z, low, trees) {
   }
   if (Math.hypot(x - 155, z - 148) < (low ? 148 : 219))
     liong(props, map, lamps, low);
+  landmarks(props, map, lamps, x, z, low);
   promenade(props, map, lamps, x, z);
   bake(props);
   return lamps;

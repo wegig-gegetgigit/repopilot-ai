@@ -1,16 +1,32 @@
-# Lintas Jawa 0.10 · Magelang–Jogja
+# Lintas Jawa 0.11 · Magelang–Jogja
 
-**Unduh versi uji 0.10.0** · [Android](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-Android.apk) · [Windows x64](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-PC.zip) · [Browser offline](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Jelajah-Jawa.zip) · [SHA-256](unduh/SHA256SUMS.txt)
+**Unduh versi uji 0.11.0** · [Android](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-Android.apk) · [Windows x64](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-PC.zip) · [Browser offline](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Jelajah-Jawa.zip) · [SHA-256](unduh/SHA256SUMS.txt)
 
 Pilih satu paket. Untuk langsung main tanpa instalasi, ekstrak ZIP browser dan buka `Jelajah-Jawa.html`. Tekan **J** untuk mulai misi atau **M** untuk membuka peta.
 
 Game WebGL 2 satu pemain. **Jelajah** menggunakan jaringan jalan, elevasi dan tapak bangunan dari Kabupaten Magelang, Kota Magelang, dan koridor ke Jogja. **Misi Jalan Pulang** memakai jalur rekaan pendek dengan tujuan pengantaran. Keduanya berjalan di browser modern yang mendukung WebGL 2. Jelajah juga memerlukan DecompressionStream (gzip).
 
+[Rekap perubahan dan pengujian](REKAP.md) · [Acuan visual](REFERENSI.md)
+
+**Paspor Foto** · Tekan **P** atau ketuk kamera di titik Ikon kota untuk mendapat cap. Setiap tempat memberi 1 XP sekali. Pilih **Lihat lokasi** untuk mencari cap yang belum terkumpul. Di browser dan PC, pilih **Unduh JPG**. Di APK Android, gunakan tangkapan layar perangkat.
+
+## HUD dan perjalanan ke Jogja
+
+![Tugu Jogja di dalam game](screens/tugu-jogja.jpg)
+
+Tekan **M** atau ketuk radar di kanan atas. Pilih **Ikon kota**, pilih nama dari daftar, lalu tekan **Kunjungi lokasi** untuk langsung pindah atau **Tandai tujuan** untuk mengikuti rute. Ikon bendera membuka misi, matahari mengganti waktu, dan ☰ membuka pengaturan.
+
+- Ada 13 sudut pandang, termasuk **Terminal Muntilan**, **Pasar Tempel**, **Sleman City Hall**, **Jombor**, [**Jogja City Mall**](screens/jogja-city-mall.jpg), **Tugu Jogja**, [**Malioboro**](screens/malioboro.jpg) dan [**Benteng Vredeburg**](screens/vredeburg.jpg). Tiga pintasan lama memakai posisi baru. Peta dasar tetap sama.
+- Di [layar sentuh](screens/sentuh.jpg), tahan stik kiri untuk berjalan. Tahan tombol lari sambil bergerak untuk berlari. Saat [berkendara](screens/ojek.jpg), gunakan tombol gas dan rem. Tombol aksi lain muncul di dekat orang, kendaraan, rumah dan lapak.
+- Bar hijau menunjukkan stamina. Berlari terus menghabiskannya dalam 32 detik. Pemain akan berjalan hingga stamina pulih sekitar sepertiga. Balapan sprint bebas biaya stamina. Bar biru menunjukkan XP. Mulai dengan 1 XP, dapatkan 1 XP tiap menyelesaikan misi, mengunjungi kecamatan baru lewat peta, atau mendapat cap foto baru. Tiap 5 XP menaikkan level. Lihat rincian di Aktivitas.
+- Papan nama jalan mengambil nama ruas yang tersedia. Bentuk kanopi, kerai bambu, tenda, pilar dan dagangan merupakan interpretasi. [35 foto dan dasar penempatan bangunan](REFERENSI.md) menjelaskan rinciannya. Cakupan foto tidak merata, terutama di antara pusat kota.
+- Langit memakai tekstur 3072 × 1536. Aspal, genteng, rumput, dinding plester dan paving memakai tekstur 1024 × 1024. Perataan tepi aktif saat game dimuat dalam profil Seimbang atau Detail. Muat ulang sesudah mengganti profil untuk menerapkan pilihan ini.
+
 ## Pusat Kota Magelang
 
-![Jalan Alun-Alun Barat di mode Ringan](screens/alun-alun.jpg)
+![Jalan Alun-Alun Barat di mode Seimbang](screens/alun-alun.jpg)
 
-Buka **M → Ikon kota**, pilih lokasi, lalu **Pindah ke jalan terdekat**. Tombol nama tempat di daftar pintasan juga langsung memindahkan pemain. Coba **Menara Air**, **Gerbang Alun-Alun**, **Kauman**, [**Pecinan**](screens/pecinan.jpg) dan [**Liong Hok Bio**](screens/liong-hok-bio.jpg). Di kelenteng, tekan ikon matahari untuk melihat pencahayaan malam.
+Buka **M → Ikon kota**, pilih lokasi, lalu **Kunjungi lokasi**. Tombol nama tempat di daftar pintasan juga langsung memindahkan pemain. Coba **Menara Air**, **Gerbang Alun-Alun**, **Kauman**, [**Pecinan**](screens/pecinan.jpg) dan [**Liong Hok Bio**](screens/liong-hok-bio.jpg). Di kelenteng, tekan ikon matahari untuk melihat pencahayaan malam.
 
 **Windows 11, RAM 8 GB** · Coba **Otomatis** dahulu. Pada desktop dengan lebih dari empat inti logis, perkiraan memori 8 GB atau memori yang tidak dilaporkan memulai permainan di **Seimbang**. Batasnya 1,44 juta piksel dengan skala adaptif 80–100%. Browser dapat membatasi pelaporan memori. Jika perlu, pilih **Ringan** atau **Hemat** lewat menu ☰. Kinerja juga bergantung pada GPU dan dukungan WebGL 2.
 
@@ -19,7 +35,7 @@ Buka **M → Ikon kota**, pilih lokasi, lalu **Pindah ke jalan terdekat**. Tombo
 - [Menara air](https://commons.wikimedia.org/wiki/File:Kompor_raksasa_magelang.jpg), [jalan Alun-Alun](https://commons.wikimedia.org/wiki/File:Jalan_alun_alun_magelang.jpg) dan [pertokoan](https://commons.wikimedia.org/wiki/File:Magelang_shopping_center.jpg) oleh Handy.darklord12 (2011) menjadi acuan untuk panel menara, lampu kembar, palem, gerbang air mancur, jendela lantai atas dan tepi jalan.
 - [Kabut di Kota Magelang](https://commons.wikimedia.org/wiki/File:Kabut_Di_Kota_Magelang.jpg) oleh SATELITBM (2022) memberi contoh kanopi dan suasana jalan. [Kelenteng Liong Hok Bio](https://commons.wikimedia.org/wiki/File:Klenteng-liong_hok_bio_magelang(1).jpg) oleh Pieselection77 (2023) menjadi acuan untuk lapisan atap, lampion dan pelataran.
 - Model dibuat lewat kode. Foto hanya dipakai untuk pengamatan. Tapak [kelenteng](https://www.openstreetmap.org/way/704560221) dan 13 muka bangunan di Kauman dan Jalan Pemuda mengacu pada data © OpenStreetMap contributors. ID bangunan dan sisi fasad ada di `downtown.js`.
-- Bentuk dan ukuran detail, letak beberapa ornamen, menara dan gerbang adalah perkiraan. Papan nama di 13 ruko itu rekaan. Lokasi baru menampilkan eksterior. Kondisi saat ini bisa berbeda dari foto. Tangkapan layar di atas diambil dari game dalam mode Ringan pada 1152 × 648.
+- Bentuk dan ukuran detail, letak beberapa ornamen, menara dan gerbang adalah perkiraan. Papan nama di 13 ruko itu rekaan. Lokasi baru menampilkan eksterior. Kondisi saat ini bisa berbeda dari foto. Tangkapan layar di atas diambil dari game dalam mode Seimbang pada 1152 × 648.
 
 ## Pilihan perangkat
 

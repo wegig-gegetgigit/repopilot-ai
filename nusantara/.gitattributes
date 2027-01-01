@@ -3,3 +3,5 @@
 *.webp binary
 *.png binary
 *.bin binary
+*.apk binary
+*.zip binary

@@ -1,5 +1,9 @@
 # Lintas Jawa 0.9 · Magelang–Jogja
 
+**Unduh versi uji 0.9.0** · [Android](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-Android.apk) · [Windows x64](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-PC.zip) · [Browser offline](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Jelajah-Jawa.zip) · [SHA-256](unduh/SHA256SUMS.txt)
+
+Pilih satu paket. Untuk langsung main tanpa instalasi, ekstrak ZIP browser dan buka `Jelajah-Jawa.html`. Tekan **J** untuk mulai misi atau **M** untuk membuka peta.
+
 Game WebGL 2 satu pemain. **Jelajah** menggunakan jaringan jalan, elevasi dan tapak bangunan dari Kabupaten Magelang, Kota Magelang, dan koridor ke Jogja. **Misi Jalan Pulang** memakai jalur rekaan pendek dengan tujuan pengantaran. Keduanya berjalan di browser modern yang mendukung WebGL 2. Jelajah juga memerlukan DecompressionStream (gzip).
 
 ## Pilihan perangkat

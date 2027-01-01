@@ -1,3 +1,4 @@
+import { viewpoints } from "./downtown.js";
 import { route, advance, drawPath } from "./gps.js";
 import { districtMap } from "./district-map.js";
 import { BX, BZ, extent } from "./borobudur.js";
@@ -257,13 +258,15 @@ export function navigatorUI(world, jump, notify) {
       ? "Candi Borobudur"
       : name || nearestPlace.name;
     const local = db.hubs.find((p) =>
-      p.name === "Pasar Alun-Alun"
-        ? x >= -26 && x < 8 && Math.abs(z - 34) < 8
-        : p.name === "Artos Mall"
-          ? x >= 663 && x < 890 && z > 2910 && z < 3020
-          : p.name === "Plaza Muntilan"
-            ? dist(current, p) < 50
-            : false,
+      p.yaw !== undefined
+        ? dist(current, p) < 18
+        : p.name === "Pasar Alun-Alun"
+          ? x >= -26 && x < 8 && Math.abs(z - 34) < 8
+          : p.name === "Artos Mall"
+            ? x >= 663 && x < 890 && z > 2910 && z < 3020
+            : p.name === "Plaza Muntilan"
+              ? dist(current, p) < 50
+              : false,
     );
     const spot =
       (site && !target
@@ -395,16 +398,19 @@ export function navigatorUI(world, jump, notify) {
       { name: "Sawah Sleman", x: 11677.9, z: 25764.65, osm: 366974350 },
     );
     db.hubs.splice(6, 0, { name: "Masjid Agung Kauman", x: -73, z: 12 });
+    db.hubs.splice(2, 0, ...viewpoints.map((h) => ({ ...h })));
     db.places = db.places.slice();
     for (const h of db.hubs) {
       h.hub = true;
       h.grup = db.manifest.districts.includes(h.name) ? "kecamatan" : "tujuan";
       h.jenis =
-        h.name === "Pasar Alun-Alun"
-          ? "marketplace"
-          : /Mall|Plaza/.test(h.name)
-            ? "mall"
-            : h.grup;
+        h.yaw !== undefined
+          ? "ikon"
+          : h.name === "Pasar Alun-Alun"
+            ? "marketplace"
+            : /Mall|Plaza/.test(h.name)
+              ? "mall"
+              : h.grup;
       h.patokan = h.grup === "kecamatan" ? "Kab. Magelang" : "Jelajah";
       db.places.push(h);
     }
@@ -423,6 +429,7 @@ export function navigatorUI(world, jump, notify) {
       p.query = [
         p.id === "relation/22176009" ? "Candi Borobudur" : p.name,
         p.brand,
+        (p.jenis === "ikon" && p.inscription) || "",
         p.jenis === "mall"
           ? "mall mal pusat belanja"
           : p.jenis === "marketplace"
@@ -436,6 +443,7 @@ export function navigatorUI(world, jump, notify) {
         .toLowerCase();
     for (const k of new Set(db.places.map((p) => p.grup)))
       $("filter").add(new Option(k, k));
+    $("filter").add(new Option("Ikon kota", "ikon"));
     $("filter").add(new Option("Mal", "mall"));
     $("filter").add(new Option("Pasar", "marketplace"));
     db.hubs.push({

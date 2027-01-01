@@ -1,3 +1,4 @@
+import { viewpoints } from "./downtown.js";
 import { career } from "./career.js";
 import { ojek, point, pickup, destination, heading } from "./ojek.js";
 import { automaticProfile, profiles, pixelRatio } from "./performance.js";
@@ -588,6 +589,13 @@ async function teleport(a, b, name, osm) {
       v = 11357;
       dir = Math.PI - 0.13;
     }
+    const view = viewpoints.find((h) => h.name === name);
+    if (view) {
+      u = view.x;
+      v = view.z;
+      dir = view.yaw;
+      tilt = view.tilt;
+    }
     const visit = name === "Borobudur" || extent(a, b) < 64;
     if (visit) {
       u = BX;
@@ -1070,7 +1078,7 @@ gl.domElement.onpointermove = (e) => {
     if (panorama) orbit -= (e.clientX - drag[1]) * 0.006;
     else yaw -= (e.clientX - drag[1]) * 0.006;
     if (!panorama)
-      tilt = clamp(tilt + (e.clientY - drag[2]) * 0.003, -0.35, 0.38);
+      tilt = clamp(tilt + (e.clientY - drag[2]) * 0.003, -0.35, 0.56);
     drag[2] = e.clientY;
     drag[1] = e.clientX;
   }
@@ -1472,8 +1480,13 @@ function move(dt) {
       const near = world.lamps
         .slice()
         .sort((a, b) => a.distanceToSquared(p) - b.distanceToSquared(p));
-      if (near[0]) lights[0].position.copy(near[0]);
+      const courtyard = Math.hypot(x - 154, z - 130) < 43;
+      if (courtyard) {
+        lights[0].position.set(154, world.map.height(154, 134) + 5.2, 131);
+        lights[0].intensity = 235;
+      } else if (near[0]) lights[0].position.copy(near[0]);
       else lights[0].position.set(x, ground + 6, z);
+      if (!courtyard) lights[0].intensity = 89;
       lights[1].position.set(
         x - 3 * Math.sin(facing),
         ground + 2.6,
@@ -1650,7 +1663,13 @@ function frame(t) {
     const ms = total / frames;
     fps = Math.round(1000 / ms);
     if (preference === "auto" && !eco && ms > 60) {
-      applyProfile(low ? "eco" : "low");
+      applyProfile(
+        profile === "high"
+          ? "balanced"
+          : profile === "balanced"
+            ? "low"
+            : "eco",
+      );
       return;
     }
     if (low) {

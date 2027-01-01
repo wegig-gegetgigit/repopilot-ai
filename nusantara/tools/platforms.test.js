@@ -9,7 +9,16 @@ test("automatic profile is conservative on mobile", () => {
   assert.equal(automaticProfile({ memory: 2, cores: 8, touch: false }), "eco");
   assert.equal(automaticProfile({ cores: 8, touch: true }), "eco");
   assert.equal(automaticProfile({ memory: 8, cores: 8, touch: true }), "low");
-  assert.equal(automaticProfile({ memory: 8, cores: 8, touch: false }), "high");
+  assert.equal(
+    automaticProfile({ memory: 8, cores: 8, touch: false }),
+    "balanced",
+  );
+  assert.equal(automaticProfile({ memory: 8, cores: 4, touch: false }), "low");
+  assert.equal(automaticProfile({ cores: 8, touch: false }), "balanced");
+  assert.equal(
+    automaticProfile({ memory: 16, cores: 8, touch: false }),
+    "high",
+  );
 });
 test("canvas stays within budget at dense resolutions", () => {
   for (const [name, p] of Object.entries(profiles)) {

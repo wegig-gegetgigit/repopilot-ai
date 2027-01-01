@@ -1,10 +1,25 @@
-# Lintas Jawa 0.9 · Magelang–Jogja
+# Lintas Jawa 0.10 · Magelang–Jogja
 
-**Unduh versi uji 0.9.0** · [Android](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-Android.apk) · [Windows x64](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-PC.zip) · [Browser offline](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Jelajah-Jawa.zip) · [SHA-256](unduh/SHA256SUMS.txt)
+**Unduh versi uji 0.10.0** · [Android](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-Android.apk) · [Windows x64](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Lintas-Jawa-PC.zip) · [Browser offline](https://github.com/wegig-gegetgigit/repopilot-ai/raw/refs/heads/main/nusantara/unduh/Jelajah-Jawa.zip) · [SHA-256](unduh/SHA256SUMS.txt)
 
 Pilih satu paket. Untuk langsung main tanpa instalasi, ekstrak ZIP browser dan buka `Jelajah-Jawa.html`. Tekan **J** untuk mulai misi atau **M** untuk membuka peta.
 
 Game WebGL 2 satu pemain. **Jelajah** menggunakan jaringan jalan, elevasi dan tapak bangunan dari Kabupaten Magelang, Kota Magelang, dan koridor ke Jogja. **Misi Jalan Pulang** memakai jalur rekaan pendek dengan tujuan pengantaran. Keduanya berjalan di browser modern yang mendukung WebGL 2. Jelajah juga memerlukan DecompressionStream (gzip).
+
+## Pusat Kota Magelang
+
+![Jalan Alun-Alun Barat di mode Ringan](screens/alun-alun.jpg)
+
+Buka **M → Ikon kota**, pilih lokasi, lalu **Pindah ke jalan terdekat**. Tombol nama tempat di daftar pintasan juga langsung memindahkan pemain. Coba **Menara Air**, **Gerbang Alun-Alun**, **Kauman**, [**Pecinan**](screens/pecinan.jpg) dan [**Liong Hok Bio**](screens/liong-hok-bio.jpg). Di kelenteng, tekan ikon matahari untuk melihat pencahayaan malam.
+
+**Windows 11, RAM 8 GB** · Coba **Otomatis** dahulu. Pada desktop dengan lebih dari empat inti logis, perkiraan memori 8 GB atau memori yang tidak dilaporkan memulai permainan di **Seimbang**. Batasnya 1,44 juta piksel dengan skala adaptif 80–100%. Browser dapat membatasi pelaporan memori. Jika perlu, pilih **Ringan** atau **Hemat** lewat menu ☰. Kinerja juga bergantung pada GPU dan dukungan WebGL 2.
+
+### Acuan visual dan batas akurasi
+
+- [Menara air](https://commons.wikimedia.org/wiki/File:Kompor_raksasa_magelang.jpg), [jalan Alun-Alun](https://commons.wikimedia.org/wiki/File:Jalan_alun_alun_magelang.jpg) dan [pertokoan](https://commons.wikimedia.org/wiki/File:Magelang_shopping_center.jpg) oleh Handy.darklord12 (2011) menjadi acuan untuk panel menara, lampu kembar, palem, gerbang air mancur, jendela lantai atas dan tepi jalan.
+- [Kabut di Kota Magelang](https://commons.wikimedia.org/wiki/File:Kabut_Di_Kota_Magelang.jpg) oleh SATELITBM (2022) memberi contoh kanopi dan suasana jalan. [Kelenteng Liong Hok Bio](https://commons.wikimedia.org/wiki/File:Klenteng-liong_hok_bio_magelang(1).jpg) oleh Pieselection77 (2023) menjadi acuan untuk lapisan atap, lampion dan pelataran.
+- Model dibuat lewat kode. Foto hanya dipakai untuk pengamatan. Tapak [kelenteng](https://www.openstreetmap.org/way/704560221) dan 13 muka bangunan di Kauman dan Jalan Pemuda mengacu pada data © OpenStreetMap contributors. ID bangunan dan sisi fasad ada di `downtown.js`.
+- Bentuk dan ukuran detail, letak beberapa ornamen, menara dan gerbang adalah perkiraan. Papan nama di 13 ruko itu rekaan. Lokasi baru menampilkan eksterior. Kondisi saat ini bisa berbeda dari foto. Tangkapan layar di atas diambil dari game dalam mode Ringan pada 1152 × 648.
 
 ## Pilihan perangkat
 
@@ -61,7 +76,7 @@ Tekan **J** atau tombol bendera. Memilih kegiatan memindahkan pemain ke lokasi a
 
 - Buka halaman utama untuk mulai di Alun-Alun Magelang. Gunakan WASD atau panah, Shift untuk lari atau gas, F untuk naik/turun motor. Seret layar untuk melihat sekitar. Di HP tahan Gas untuk maju, belok dengan joystick, lalu tahan Rem untuk berhenti. Tarik joystick ke belakang tanpa menekan Gas untuk mundur.
 - Tekan M atau tombol Peta untuk pindah daerah, cari usaha dan fasilitas atau tandai tujuan. Garis biru mengikuti jaringan jalan saat terhubung. Pindah menempatkan pemain di jalan terdekat. Coba juga URL `/?lokasi=Malioboro`.
-- Tombol matahari mengganti waktu. Menu ☰ mengatur grafis dan suara. Mode Hemat memakai radius sekitar 96 m, Ringan 124 m dan Detail 192 m. Di candi radiusnya 176 m dan 228 m. Detail mempertahankan skala render dengan batas 3,6 juta piksel. Ringan memakai maksimal 890 ribu piksel, skala adaptif 88–100% dan pemulihan otomatis. Hemat membatasi layar 3D hingga 480 ribu piksel dan mematikan peta bayangan. Otomatis memilih profil sesuai perkiraan memori, jumlah inti dan input sentuh, lalu menurunkan kualitas jika laju bingkai rendah.
+- Tombol matahari mengganti waktu. Menu ☰ mengatur grafis dan suara. Mode Hemat memakai radius sekitar 96 m, Ringan dan Seimbang 124 m dan Detail 192 m. Di candi radiusnya 176 m dan 228 m. Detail mempertahankan skala render dengan batas 3,6 juta piksel. Ringan memakai maksimal 890 ribu piksel, skala adaptif 88–100% dan pemulihan otomatis. Hemat membatasi layar 3D hingga 480 ribu piksel dan mematikan peta bayangan. Otomatis memilih profil sesuai perkiraan memori, jumlah inti dan input sentuh, lalu menurunkan kualitas jika laju bingkai rendah.
 - Pilih Misi Jalan Pulang lewat menu atau `/?mode=misi`. Ambil pesanan dengan berjalan kaki ke gerobak kanan, naik motor mengikuti tikungan, lalu turun dan antar ke gerobak tujuan.
 - Untuk bermain offline, ekstrak ZIP. Buka Jelajah-Jawa.html untuk peta atau Lintas-Jawa.html untuk misi. Atlas memerlukan server HTTP beserta folder map.
 - Data jelajah di public/streets mencakup 375 bagian peta, 540.769 tapak bangunan, 455.618 segmen jalan dan 12.588 entri tempat termasuk 1.222 entri kategori shop. Beberapa geometri sangat pendek atau rusak dikeluarkan saat konversi. PBF lokal, daftar CSV, GeoJSON dan contoh spanduk ada di public/data. Lihat BACA.txt untuk cakupan dan sumber.

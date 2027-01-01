@@ -1,3 +1,5 @@
+import { shops as storefronts, shrineId } from "./downtown.js";
+import { waterTower, shopFront, liong, promenade } from "./pusat.js";
 import { riceField, paddy } from "./paddy.js";
 import { car } from "./cars.js";
 import { bazaar } from "./bazaar.js";
@@ -90,6 +92,15 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
         c.fill();
       }
     }
+    // Contact darkening remains when mobile shadow maps are disabled.
+    spot(8, -17, 14, "#ff0000");
+    spot(116, 28, 14, "#ed0000");
+    stroke(c, [143, 136, 166, 133.5], 6, "#610000");
+    for (let i = 0; i < 10; i++) {
+      const a = -16 + (i % 5) * 4.52,
+        b = i < 5 ? 30.22 : 37.78;
+      spot(a, b, 4, "#e40000");
+    }
     c.globalCompositeOperation = "lighter";
     for (const p of lamps) spot(p.x, p.z, 7.7, "#00ff00");
   });
@@ -130,6 +141,35 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
     c.lineCap = "round";
     for (const l of map.lines)
       if (l[4] === "water") stroke(c, l, l[5], "#0000ff");
+    // The square's tiled forecourt and path are painted before the roads.
+    c.fillStyle = "#ffff00";
+    c.beginPath();
+    for (const [a, b] of [
+      [143.5, 105],
+      [163.8, 106],
+      [176, 137],
+      [140.9, 140.6],
+    ])
+      c.lineTo(a, b);
+    c.closePath();
+    c.fill();
+    c.save();
+    c.clip();
+    c.fillStyle = "#ff0100";
+    for (let i = 0; i < 9; i++)
+      for (let j = 0; j < 9; j++) {
+        const X = 141 + 4 * i + 0.4 * j,
+          Z = 105 + j * 4 - 0.4 * i;
+        c.beginPath();
+        c.moveTo(X - 0.45, Z);
+        c.lineTo(X, Z + 0.45);
+        c.lineTo(X + 0.45, Z);
+        c.lineTo(X, Z - 0.45);
+        c.fill();
+      }
+    c.restore();
+    stroke(c, [8, -17, 8, -17.2], 20, "#ffff00");
+    stroke(c, [116, 28, 116, 28.2], 22, "#ffff00");
     // Draw narrower ways first. End markings at junctions, not through other lanes.
     // Aprons connect street-facing doors to the mapped pavement.
     for (const quad of map.aprons) {
@@ -161,15 +201,20 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
           l[9]?.["sidewalk:" + dir] === "no"
         )
           continue;
-        const w = heritage(l)
-          ? 4.1
-          : l[6]?.includes("Alun Alun")
-            ? 3.7
-            : walk || l[9]?.["sidewalk:" + dir] === "yes"
-              ? 1.88
-              : l[5] >= 6
-                ? 1.55
-                : 0.3;
+        const w =
+          l[6] === "Jalan Pemuda" &&
+          Math.abs(l[0] - 185) < 80 &&
+          Math.abs(l[1] - 160) < 100
+            ? 5.25
+            : heritage(l)
+              ? 4.1
+              : l[6]?.includes("Alun Alun")
+                ? 3.7
+                : walk || l[9]?.["sidewalk:" + dir] === "yes"
+                  ? 1.88
+                  : l[5] >= 6
+                    ? 1.55
+                    : 0.3;
         const a = Math.atan2(l[3] - l[1], l[2] - l[0]);
         const shift = (l[5] / 2 + w / 2) * side;
         c.save();
@@ -420,6 +465,7 @@ function buildings(map, root, x, z, r, low) {
     glass = new Batch(),
     litWindows = new Batch(),
     planks = new Batch();
+  const rows = group(root);
   const walls = [],
     signs = [];
   const roads = map.lines.filter((l) => l[4] === "road" && l[5] >= 1.5);
@@ -434,15 +480,18 @@ function buildings(map, root, x, z, r, low) {
     attrs = {},
     id,
   ] of map.buildings) {
+    const store = storefronts.get(id);
     const kauman = id === 530271353;
     const mall = attrs.shop === "mall";
-    const h = kauman
-      ? 6.4
-      : mall && recordedHeight === 3.3 && !attrs["building:levels"]
-        ? id === 702065456
-          ? 17
-          : 12.5
-        : recordedHeight;
+    const h = store
+      ? 7.2 + (id % 3) * 0.32
+      : kauman
+        ? 6.4
+        : mall && recordedHeight === 3.3 && !attrs["building:levels"]
+          ? id === 702065456
+            ? 17
+            : 12.5
+          : recordedHeight;
     if (ring.length < 3) continue;
     let mx = 0,
       mz = 0,
@@ -462,6 +511,7 @@ function buildings(map, root, x, z, r, low) {
     const d = distance(mx, mz, x, z) - radius;
     if (d > r + 10) continue;
     walls.push([mx, mz, ring, radius]);
+    if (id === shrineId) continue;
     const seed = hash(id || mx, mz),
       close = d < (low ? 49 : 83);
     const shop =
@@ -473,6 +523,7 @@ function buildings(map, root, x, z, r, low) {
           contains(p.x, p.z, ring),
       );
     const business = !!(
+      store ||
       shop ||
       attrs.shop ||
       [
@@ -557,9 +608,10 @@ function buildings(map, root, x, z, r, low) {
       );
     const across = attrs["roof:orientation"] === "across";
     const short = Math.min(...edges.map((e) => e.len));
-    const shape =
-      attrs["roof:shape"] ||
-      (h >= 10 || (business && seed < 0.44) ? "flat" : "hipped");
+    const shape = store
+      ? "flat"
+      : attrs["roof:shape"] ||
+        (h >= 10 || (business && seed < 0.44) ? "flat" : "hipped");
     const pitched =
       shape !== "flat" &&
       (rect || (ring.length <= 6 && contains(mx, mz, ring)));
@@ -640,7 +692,7 @@ function buildings(map, root, x, z, r, low) {
     for (const edge of edges) {
       const { len, p } = edge;
       if (len < 0.05) continue;
-      const primary = edge === front;
+      const primary = !store && edge === front;
       const [middleX, , middleZ] = p(len / 2, 0);
       const detailed =
         close &&
@@ -680,6 +732,18 @@ function buildings(map, root, x, z, r, low) {
             col,
           );
       };
+      if (store && edge === edges[store[0]]) {
+        map.aprons.push([p(0, 0), p(len, 0), p(len, 0, 4.7), p(0, 0, 4.7)]);
+        shopFront(
+          rows,
+          edge,
+          store[1],
+          map.height(middleX, middleZ),
+          top,
+          close,
+        );
+        continue;
+      }
       if (kauman) {
         const ivory = tint(0xfff3d3),
           green = tint(0x306653),
@@ -1425,6 +1489,7 @@ function buildings(map, root, x, z, r, low) {
   if (low)
     for (let i = start; i < root.children.length; i++)
       root.children[i].receiveShadow = false;
+  bake(rows);
   return walls;
 }
 // Sample a metre-scale land-use mask for vegetation. A stable world grid keeps
@@ -1833,6 +1898,7 @@ function details(map, root, x, z, low, trees) {
       const r = width / 2 + 0.92;
       const A = j + nx * side * r,
         B = k + nz * side * r;
+      if (A > 135 && A < 156 && B > 22 && B < 45) continue;
       if (Math.abs(A + 32) < 5 && Math.abs(B - 50) < 15) continue;
       const roadHit = nearest(A, B, map.lines, (o) => o !== l);
       if (roadHit && roadHit.d < roadHit.line[5] / 2 + 0.32) continue;
@@ -1964,65 +2030,12 @@ function details(map, root, x, z, low, trees) {
   }
   if (distance(x, z, 8, -17) < 180) {
     bazaar(props, map, lamps, low);
-    const tank = group(props, 8, map.height(8, -17), -17);
-    for (let i = 0; i < 12; i++) {
-      const a = (i * Math.PI) / 6;
-      map.solids.post(8 + 5.3 * Math.cos(a), -17 + 5.3 * Math.sin(a), 0.35);
-      cyl(
-        tank,
-        5.3 * Math.cos(a),
-        7,
-        5.3 * Math.sin(a),
-        0.67,
-        15,
-        0.67,
-        0xfff6e9,
-        "stone",
-      );
-    }
-    for (const [y, w, h] of [
-      [7, 11, 0.37],
-      [14, 12, 0.92],
-      [15, 13.5, 1.6],
-      [17, 14, 3.3],
-      [18.7, 14.54, 0.4],
-    ]) {
-      part(
-        tank,
-        new T.CylinderGeometry(0.5, 0.5, 1, 32),
-        0,
-        y,
-        0,
-        w,
-        h,
-        w,
-        0xfffcf2,
-        "stone",
-      );
-    }
-    for (let i = 0; i < 30; i++)
-      cyl(
-        tank,
-        6.86 * Math.cos(0.20944 * i),
-        19.3,
-        6.86 * Math.sin(0.20944 * i),
-        0.063,
-        1,
-        0.063,
-        0x363938,
-      );
-    part(
-      tank,
-      "ring",
-      0,
-      19.8,
-      0,
-      14.34,
-      14.34,
-      0.12,
-      0x3b4142,
-      "base",
-      Math.PI / 2,
+    waterTower(
+      props,
+      map,
+      trees,
+      lamps,
+      Math.hypot(x - 8, z + 17) < (low ? 57 : 115),
     );
     for (let i = 0; i < 12; i++) {
       if (i < 7 || i === 11)
@@ -2112,7 +2125,7 @@ function details(map, root, x, z, low, trees) {
     tree(-31.1, 42, 1.51);
     tree(-42.8, 46, 1.35);
     tree(-45.5, 19, 1.58);
-    for (let n = 0; n < 120; n++) {
+    for (let n = 0; n < (low ? 36 : 120); n++) {
       const a = -32 + hash(n, 4) * 7,
         b = 33 + hash(n, 5) * 27;
       box(
@@ -2149,6 +2162,9 @@ function details(map, root, x, z, low, trees) {
         lamps.push(new T.Vector3(BX + 4 * s, BASE + 25, BZ + 10 * t));
       }
   }
+  if (Math.hypot(x - 155, z - 148) < (low ? 148 : 219))
+    liong(props, map, lamps, low);
+  promenade(props, map, lamps, x, z);
   bake(props);
   return lamps;
 }

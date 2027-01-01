@@ -1,6 +1,6 @@
 {
   "name": "nusantara",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "scripts": {
     "preview": "node tools/serve.mjs",
     "ports": "bash platforms/build.sh",

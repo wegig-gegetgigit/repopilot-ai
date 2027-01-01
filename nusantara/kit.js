@@ -146,6 +146,10 @@ export function material(key = "base") {
   }
   return mats.get(key);
 }
+// Thin wires and stems rarely cover more than a few pixels. Share a
+// five-sided tube and reserve the capped profile for larger cylinders.
+const thinTube = new T.CylinderGeometry(0.5, 0.5, 1, 5, 1, true);
+const bead = new T.SphereGeometry(0.5, 5, 4);
 const geos = {
   box: new T.BoxGeometry(),
   ball: new T.SphereGeometry(0.5, 8, 6),
@@ -170,7 +174,13 @@ export function part(
   ry = 0,
   rz = 0,
 ) {
-  let g = (geos[shape] || shape).clone();
+  const geometry =
+    shape === "cyl" && Math.max(w, d) < 0.13 && h > 2 * w
+      ? thinTube
+      : shape === "ball" && Math.max(w, d, h) < 0.23
+        ? bead
+        : geos[shape] || shape;
+  const g = geometry.clone();
   if (!g.index)
     g.setIndex(
       Array.from({ length: g.attributes.position.count }, (_, i) => i),

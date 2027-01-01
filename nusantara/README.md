@@ -19,6 +19,8 @@ Game WebGL 2 satu pemain. **Jelajah** menggunakan jaringan jalan, elevasi dan ta
 
 ## HUD dan perjalanan ke Jogja
 
+**Pratinjau pencahayaan sore (cabang pengembangan)** · Buka menu ☰ dan aktifkan **Cahaya sore** untuk warna matahari hangat, kabut keemasan dan bayangan yang lebih panjang. Tekan sekali lagi untuk kembali ke siang. Tombol matahari masih berganti siang/malam seperti sebelumnya; sore dihitung sebagai siang untuk aktivitas fotografi dan tidak menambah tekstur atau lampu baru. Periksa performa dan tampilan pada perangkat sebelum rilis.
+
 ![Tugu Jogja di dalam game](screens/tugu-jogja.jpg)
 
 Tekan **M** atau ketuk radar di kanan atas. Pilih **Ikon kota**, pilih nama dari daftar, lalu tekan **Kunjungi lokasi** untuk langsung pindah atau **Tandai tujuan** untuk mengikuti rute. Ikon bendera membuka misi, matahari mengganti waktu, dan ☰ membuka pengaturan.

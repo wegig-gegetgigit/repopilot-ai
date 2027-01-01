@@ -25,9 +25,14 @@ export function silhouette(scene, hero) {
   scene.add(mesh);
   const v = new T.Vector3(),
     pos = geometry.attributes.position;
+  let projectionX = 0.95,
+    projectionZ = -0.71;
   const project = (o, y = 0, z = 0) => {
     v.set(0, y, z).applyMatrix4(o.matrixWorld).sub(hero.body.position);
-    return [(v.x + 0.95 * v.y + 1.25) * 32, (v.z - 0.71 * v.y + 2.55) * 32];
+    return [
+      (v.x + projectionX * v.y + 1.25) * 32,
+      (v.z + projectionZ * v.y + 2.55) * 32,
+    ];
   };
   function stroke(a, b, r) {
     ctx.beginPath();
@@ -39,9 +44,16 @@ export function silhouette(scene, hero) {
   let next = 0;
   return {
     mesh,
-    update(height, time, show) {
+    update(height, time, show, solar) {
       mesh.visible = show;
       if (!show) return;
+      if (
+        solar && (solar.projectionX !== projectionX || solar.projectionZ !== projectionZ)
+      ) {
+        projectionX = solar.projectionX;
+        projectionZ = solar.projectionZ;
+        next = 0;
+      }
       const { x, y, z } = hero.body.position;
       mesh.position.set(x + 0.75, y, z - 0.55);
       if (time < next) return;

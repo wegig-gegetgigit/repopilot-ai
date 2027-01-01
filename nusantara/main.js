@@ -1,4 +1,5 @@
 import { silhouette } from "./silhouette.js";
+import { palettes, visualMode, fogDensity, nearestLamp } from "./atmosphere.js";
 import { shopping, assignment } from "./commissions.js";
 import { postcard } from "./postcard.js";
 import { viewpoints, corridor } from "./downtown.js";
@@ -902,25 +903,32 @@ function quality() {
 }
 quality();
 let night = false,
-  manual = false;
-function lighting(dark) {
-  night = dark;
-  wet.value = Number(dark);
-  dome.material.color.set(dark ? 0x182349 : 0xffffff);
-  ambient.color.set(dark ? 0x839adb : 0xe5efff);
-  ambient.intensity = dark ? 0.82 : 2.05;
-  sun.color.set(dark ? 0x97baff : 0xffebc7);
-  sun.intensity = dark ? 0.42 : 2.8;
-  scene.fog.color.set(dark ? 0x182842 : 0xb7c9d5);
-  scene.fog.density = dark ? 0.011 : 0.0038;
-  world.nightFx.visible = dark;
-  if (geo) {
-    scene.fog.density = dark ? 0.019 : low ? 0.012 : 0.009;
-    ambient.intensity = dark ? 0.96 : 1.96;
-    sun.intensity = dark ? 0.35 : 3.05;
-  }
-  $("sun").classList.toggle("night", dark);
-  lights.forEach((l) => (l.intensity = dark ? 89 : 0));
+  manual = false,
+  timeMode = "day",
+  look = palettes.day;
+function lighting(dark, golden = false) {
+  timeMode = visualMode(dark, golden);
+  look = palettes[timeMode];
+  night = timeMode === "night";
+  wet.value = Number(night);
+  dome.material.color.set(look.sky);
+  ambient.color.set(look.ambientColor);
+  ambient.groundColor.set(look.groundColor);
+  ambient.intensity = geo ? look.geoAmbient : look.ambient;
+  sun.color.set(look.sunColor);
+  sun.intensity = geo ? look.geoSun : look.sun;
+  scene.fog.color.set(look.fogColor);
+  scene.fog.density = fogDensity(timeMode, geo, false, false, low);
+  // Match the existing projected SRTM landscape to the sky colour.
+  world.horizon?.traverse((mesh) => mesh.material?.color?.set(look.horizonTint));
+  world.nightFx.visible = night;
+  $("sun").classList.toggle("night", night);
+  $("golden").setAttribute("aria-pressed", String(timeMode === "golden"));
+  $("golden").textContent =
+    "Cahaya sore · " + (timeMode === "golden" ? "Aktif" : "Mati");
+  lights.forEach((l) => (l.intensity = night ? 89 : 0));
+  // Sun angle changed; refresh the existing shadow map once at the next frame.
+  lastShadow = Infinity;
 }
 let engine;
 function sound() {
@@ -1160,6 +1168,10 @@ $("sun").onclick = $("time").onclick = () => {
   manual = true;
   lighting(!night);
 };
+$("golden").onclick = () => {
+  manual = true;
+  lighting(false, timeMode !== "golden");
+};
 $("quality").onchange = () => {
   preference = $("quality").value;
   setPref("lj-quality", preference);
@@ -1173,7 +1185,7 @@ function applyProfile(value) {
   frames = total = 0;
   quality();
   if (geo && world.map) {
-    lighting(night);
+    lighting(night, timeMode === "golden");
     stream();
   }
 }
@@ -1648,17 +1660,7 @@ function move(dt) {
     $("ride").hidden = job?.kind === "ojek" || (extent(x, z) < 75 && !ride);
     const next = extent(x, z) < 30 ? "Ke pelataran" : "Ke stupa";
     if ($("summit").textContent !== next) $("summit").textContent = next;
-    scene.fog.density = visiting
-      ? night
-        ? 0.006
-        : panorama
-          ? 0.0024
-          : 0.0055
-      : night
-        ? 0.019
-        : low
-          ? 0.0082
-          : 0.0054;
+    scene.fog.density = fogDensity(timeMode, true, visiting, panorama, low);
     if (panorama) {
       const distance = cam.aspect < 1 ? Math.min(202, 93 / cam.aspect) : 116;
       cam.position.set(
@@ -1678,7 +1680,11 @@ function move(dt) {
     Math.abs(p.x - sun.target.position.x) > 12
   ) {
     sun.target.position.set(p.x, ground, z);
-    sun.position.set(p.x - 36, ground + 38, z + 27);
+    sun.position.set(
+      p.x + look.solar.x,
+      ground + look.solar.y,
+      z + look.solar.z,
+    );
     gl.shadowMap.needsUpdate = true;
     lastShadow = z;
   }
@@ -1687,12 +1693,13 @@ function move(dt) {
       world.map.height,
       clock,
       !eco && !night && !visiting && !ride && hero.body.visible,
+      look.solar,
     );
     world.horizon.position.copy(p);
     if (panorama) world.horizon.position.set(BX, BASE, BZ);
     if (!night) {
-      ambient.intensity = visiting ? 1.36 : 1.37;
-      sun.intensity = visiting ? 3.48 : 3.43;
+      ambient.intensity = visiting ? look.templeAmbient : look.geoAmbient;
+      sun.intensity = visiting ? look.templeSun : look.geoSun;
     }
     world.horizon.visible = !night;
     world.animate(dt, x, z, impact, player, brake);
@@ -1719,14 +1726,12 @@ function move(dt) {
       }
     }
     if (night) {
-      const near = world.lamps
-        .slice()
-        .sort((a, b) => a.distanceToSquared(p) - b.distanceToSquared(p));
+      const near = nearestLamp(world.lamps, p);
       const courtyard = Math.hypot(x - 154, z - 130) < 43;
       if (courtyard) {
         lights[0].position.set(154, world.map.height(154, 134) + 5.2, 131);
         lights[0].intensity = 235;
-      } else if (near[0]) lights[0].position.copy(near[0]);
+      } else if (near) lights[0].position.copy(near);
       else lights[0].position.set(x, ground + 6, z);
       if (!courtyard) lights[0].intensity = 89;
       lights[1].position.set(
@@ -1771,10 +1776,9 @@ function move(dt) {
   }
   if (!manual && night !== z < -208) lighting(z < -208);
   if (night) {
-    const near = world.lamps
-      .slice()
-      .sort((a, b) => a.distanceToSquared(p) - b.distanceToSquared(p));
-    lights[0].position.copy(near[0]);
+    const near = nearestLamp(world.lamps, p);
+    if (near) lights[0].position.copy(near);
+    else lights[0].position.set(x, ground + 6, z);
     lights[1].position.set(
       7 + bend(z),
       3.1,
@@ -1788,9 +1792,7 @@ function hud() {
     guideRoad(navigation.path, world.map);
     $("speed").textContent = ride
       ? Math.round(Math.abs(speed) * 3.6) + " km/jam"
-      : night
-        ? "Malam"
-        : "Siang";
+      : look.label;
     return;
   }
   $("place").textContent =
@@ -1801,9 +1803,7 @@ function hud() {
         : "Alun-Alun Magelang";
   $("speed").textContent = ride
     ? Math.round(Math.abs(speed) * 3.6) + " km/jam"
-    : night
-      ? "Malam"
-      : "Siang";
+    : look.label;
   const target = targets[step];
   $("marker").hidden = !target;
   $("step").textContent = target ? "0" + (step + 1) : "✓";

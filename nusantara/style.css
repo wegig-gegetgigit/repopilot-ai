@@ -707,6 +707,11 @@ aside .help {
   font-variant-numeric: tabular-nums;
   padding: 0 3px;
 }
+#golden[aria-pressed="true"] {
+  background: #67492e;
+  border-color: #dca76d;
+  color: #fff2df;
+}
 #incompatible {
   position: fixed;
   inset: 0;

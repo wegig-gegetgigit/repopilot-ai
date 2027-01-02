@@ -1,15 +1,16 @@
 import * as T from "three";
+import { applyProceduralSurface } from "./procedural-texture.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { box, rod, part, bake, cyl, material, sky, wet, paint } from "./kit.js";
 export const names = ["Aruna MPV", "Lintang Cross", "Merapi SUV"];
 const models = [];
 const rubber = 0x141619,
   chrome = 0xbec6c8;
-const enamel = new T.MeshPhongMaterial({
+const enamel = applyProceduralSurface(new T.MeshPhongMaterial({
   vertexColors: true,
   shininess: 62,
   specular: 0x686868,
-});
+}),"paint");
 const windowPane = new T.MeshPhongMaterial({
   vertexColors: true,
   side: T.DoubleSide,
@@ -42,7 +43,7 @@ function build(i) {
   function round(x, y, z, a, b, c, r, col, key = "paint") {
     return part(
       g,
-      new RoundedBoxGeometry(a, b, c, 1, r),
+      new RoundedBoxGeometry(a, b, c, 2, r),
       x,
       y,
       z,
@@ -110,7 +111,7 @@ function build(i) {
   );
   round(0, h - 0.06, rear + 0.08, 2 * w - 0.23, 0.092, 0.31, 0.04, color);
   box(g, 0, h - 0.115, rear + 0.23, 0.62, 0.034, 0.024, 0xff3429, "glow");
-  round(0, sill - 0.37, -2.2, lux ? 1.15 : 0.96, 0.56, 0.09, 0.045, rubber);
+  round(0, sill - 0.37, -2.2, lux ? 1.15 : 0.96, 0.56, 0.09, 0.045, rubber, "rubber");
   for (let j = 0; j < (lux ? 9 : 4); j++)
     box(
       g,
@@ -122,7 +123,7 @@ function build(i) {
       0.02,
       chrome,
     );
-  box(g, 0, sill - 0.085, 2.196, 1.5, 0.07, 0.026, lux ? 0x861b1f : chrome);
+  box(g, 0, sill - 0.085, 2.196, 1.5, 0.07, 0.026, lux ? 0x861b1f : chrome, "metal");
   for (const sign of [-1, 1]) {
     const x = w * sign;
     const strut = (b, t, r, c) =>
@@ -134,14 +135,14 @@ function build(i) {
         c,
       );
     strut(front + 0.135, top + 0.13, 0.05, color);
-    strut(-0.04, 0.06, 0.062, rubber);
-    strut(1, 1.02, 0.055, rubber);
+    strut(-0.04, 0.06, 0.062, rubber, "rubber");
+    strut(1, 1.02, 0.055, rubber, "rubber");
     strut(1.98, rear - 0.13, suv ? 0.116 : 0.073, color);
-    box(g, x, sill - 0.075, 0.26, 0.026, 0.029, 3.41, chrome);
-    box(g, x, 0.343, 0, 0.07, 0.09, 2.32, suv ? chrome : rubber);
+    box(g, x, sill - 0.075, 0.26, 0.026, 0.029, 3.41, chrome, "metal");
+    box(g, x, 0.343, 0, 0.07, 0.09, 2.32, suv ? chrome : rubber, "rubber");
     for (const j of [-0.04, 0.92]) {
       box(g, x, 0.714, j, 0.012, 0.55, 0.009, 0x333234);
-      round(x, sill - 0.18, j - 0.15, 0.046, 0.05, 0.21, 0.02, chrome);
+      round(x, sill - 0.18, j - 0.15, 0.046, 0.05, 0.21, 0.02, chrome, "metal");
     }
     round(
       x * 1.105,
@@ -315,8 +316,8 @@ function build(i) {
     rubber,
   );
   for (let j = 0; j < 5; j++)
-    box(g, (j - 2) * 0.061, sill - 0.156, 2.205, 0.041, 0.026, 0.018, chrome);
-  box(g, 0, 0.367, 2.219, 1.52, 0.043, 0.042, rubber);
+    box(g, (j - 2) * 0.061, sill - 0.156, 2.205, 0.041, 0.026, 0.018, chrome, "metal");
+  box(g, 0, 0.367, 2.219, 1.52, 0.043, 0.042, rubber, "rubber");
   bake(g);
   const plate = paint(256, 76, (c) => {
     c.fillStyle = "#171819";

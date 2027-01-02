@@ -8,6 +8,7 @@ import {
   addProceduralTrees,
   riceBudgets,
   addProceduralRice,
+  grassBudgets, addProceduralGrass,
 } from "../procedural-geometry.js";
 
 const t = (x, z, kind = "forest") => ({
@@ -45,7 +46,7 @@ test("geometry uses real volumetric indexed meshes and bounded instances in all 
     const stats = addProceduralTrees(root, trees, budget);
     assert.deepEqual(stats, {
       trees: 2,
-      instances: 3 + 2 * budget.lobes,
+      instances: 1 + budget.branches + 2 * budget.lobes,
       draws: 2,
     });
     assert.equal(root.children.length, 2);
@@ -81,7 +82,7 @@ test("rice blades are real 3D mesh, rooted at supplied ground and bounded by cho
   assert.equal(addProceduralRice(root, [], { value: 0 }), null);
   const mesh = addProceduralRice(root, p, { value: 0 });
   assert.equal(mesh.count, 1);
-  assert.equal(mesh.geometry.index.count, 13 * 4 * 6);
+  assert.equal(mesh.geometry.index.count, 17 * 5 * 6);
   assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
   assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
   const m = new T.Matrix4();
@@ -92,4 +93,14 @@ test("rice blades are real 3D mesh, rooted at supplied ground and bounded by cho
   assert.equal(mesh.receiveShadow, true);
   assert.ok(mesh.customDepthMaterial);
   assert.equal(mesh.material.userData.local, true);
+});
+
+test("grass is genuinely instanced geometry, bounded by supplied locations and matching animated depth",()=>{
+ const root=new T.Group(),breeze={value:0};
+ const grass=addProceduralGrass(root,[{x:11,y:14,z:21},{x:13,y:15,z:23}],breeze);
+ assert.equal(grass.count,2);assert.equal(grass.geometry.index.count,7*3*6);
+ assert.ok(grass.castShadow&&grass.receiveShadow&&grass.customDepthMaterial);
+ assert.equal(grass.material.userData.proceduralSurface,"grass");
+ const a=new T.Matrix4();grass.getMatrixAt(0,a);assert.ok(Math.abs(a.elements[13]-13.965)<1e-5);
+ assert.ok(grassBudgets.high.cap>grassBudgets.low.cap);
 });

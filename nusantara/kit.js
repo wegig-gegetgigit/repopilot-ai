@@ -1,4 +1,5 @@
 import * as T from "three";
+import { applyProceduralSurface } from "./procedural-texture.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 let seed = 712;
@@ -171,6 +172,7 @@ export function material(key = "base") {
           );
       };
     }
+    if (!["sign", "glow"].includes(key)) applyProceduralSurface(m, key);
     mats.set(key, m);
   }
   return mats.get(key);
@@ -181,11 +183,11 @@ const thinTube = new T.CylinderGeometry(0.5, 0.5, 1, 5, 1, true);
 const bead = new T.SphereGeometry(0.5, 5, 4);
 const geos = {
   box: new T.BoxGeometry(),
-  ball: new T.SphereGeometry(0.5, 8, 6),
-  cyl: new T.CylinderGeometry(0.5, 0.5, 1, 8),
+  ball: new T.SphereGeometry(0.5, 12, 8),
+  cyl: new T.CylinderGeometry(0.5, 0.5, 1, 12),
   plane: new T.PlaneGeometry(),
   roof: new T.ConeGeometry(0.7071, 1, 4).rotateY(Math.PI / 4),
-  tyre: new T.TorusGeometry(0.39, 0.11, 6, 18),
+  tyre: new T.TorusGeometry(0.39, 0.11, 8, 24),
   ring: new T.TorusGeometry(0.48, 0.02, 6, 32),
 };
 export function part(

@@ -1,4 +1,9 @@
 import { landscape } from "./relief.js";
+import {
+  budgets,
+  selectNear,
+  addProceduralTrees,
+} from "./procedural-geometry.js";
 import { gateId, landmarks } from "./lintasan.js";
 import { shops as storefronts, shrineId } from "./downtown.js";
 import { waterTower, shopFront, liong, promenade } from "./pusat.js";
@@ -1832,7 +1837,8 @@ function groves(map, root, x, z, r, low) {
     if (l[4] === "road" || l[4] === "water") stroke(c, l, l[5] + 4, "black");
   const px = c.getImageData(0, 0, 2 * r, 2 * r).data;
   const trunks = new Batch(),
-    crowns = new Batch();
+    crowns = new Batch(),
+    candidates = [];
   const bark = new T.Color(0x604d38);
   for (let i = Math.ceil((a + 2) / 7); i < (a + 2 * r - 3) / 7; i++)
     for (let j = Math.ceil((b + 2) / 7); j < (b + 2 * r - 3) / 7; j++) {
@@ -1852,36 +1858,56 @@ function groves(map, root, x, z, r, low) {
       const color = new T.Color(
         orchard ? 0x738143 : forest ? 0x436342 : 0x66773e,
       ).multiplyScalar(0.72 + n * 0.63);
-      for (let l = 0; l < 2; l++) {
-        const angle = n * 2.4 + (l * Math.PI) / 2,
-          dx = Math.cos(angle),
-          dz = Math.sin(angle);
-        const p = (d, k) => [u + dx * d, y + k, v + dz * d];
-        if (!scrub)
-          trunks.quad(
-            p(-0.18, -0.25),
-            p(0.18, -0.25),
-            p(0.09, h * 0.8),
-            p(-0.09, h * 0.8),
-            bark,
-          );
+      candidates.push({
+        x: u,
+        z: v,
+        y,
+        h,
+        w: width,
+        kind: scrub ? "scrub" : orchard ? "orchard" : "forest",
+        color: color.getHex(),
+        n,
+      });
+    }
+  const budget = map.eco ? budgets.eco : low ? budgets.low : budgets.high;
+  const near = selectNear(candidates, x, z, budget.radius, budget.grove);
+  const chosen = new Set(near);
+  addProceduralTrees(root, near, budget, !low);
+  for (const t of candidates) {
+    if (chosen.has(t)) continue;
+    const { x: u, z: v, y, h, w: width, kind, n } = t,
+      scrub = kind === "scrub",
+      color = new T.Color(t.color);
+    for (let l = 0; l < 2; l++) {
+      const angle = n * 2.4 + (l * Math.PI) / 2,
+        dx = Math.cos(angle),
+        dz = Math.sin(angle);
+      const p = (d, k) => [u + dx * d, y + k, v + dz * d];
+      if (!scrub)
+        trunks.quad(
+          p(-0.18, -0.25),
+          p(0.18, -0.25),
+          p(0.09, h * 0.8),
+          p(-0.09, h * 0.8),
+          bark,
+        );
+      crowns.quad(
+        p(-width, h * 0.24),
+        p(width, h * 0.24),
+        p(width, h * 1.2),
+        p(-width, h * 1.2),
+        color,
+      );
+      if (!low && l === 0)
         crowns.quad(
-          p(-width, h * 0.24),
-          p(width, h * 0.24),
-          p(width, h * 1.2),
-          p(-width, h * 1.2),
+          [u - width, y + h * 0.65, v - width],
+          [u + width, y + h * 0.65, v - width],
+          [u + width, y + h * 0.86, v + width],
+          [u - width, y + h * 0.86, v + width],
           color,
         );
-        if (!low && l === 0)
-          crowns.quad(
-            [u - width, y + h * 0.65, v - width],
-            [u + width, y + h * 0.65, v - width],
-            [u + width, y + h * 0.86, v + width],
-            [u - width, y + h * 0.86, v + width],
-            color,
-          );
-      }
     }
+  }
   trunks.finish(root, material("base"));
   crowns.finish(root, material("leaves"));
 }
@@ -1890,10 +1916,25 @@ function details(map, root, x, z, low, trees) {
     lamps = [],
     signs = [];
   const range = low ? 62 : 95;
+  const geometric = [],
+    treeCandidates = [],
+    budget = map.eco ? budgets.eco : low ? budgets.low : budgets.high;
   function tree(a, b, size) {
     map.solids.post(a, b, 0.18 * size);
     trees.push([a, b, size]);
     const y = map.height(a, b);
+    treeCandidates.push({
+      x: a,
+      z: b,
+      y,
+      h: 6.05 * size,
+      w: 2.55 * size,
+      size,
+      kind: "street",
+      color: 0x647845,
+    });
+  }
+  function renderTree({ x: a, z: b, y, size }) {
     const near = !map.eco && distance(x, z, a, b) < 36;
     if (near) {
       for (let j = 0; j < 6; j++) {
@@ -2591,7 +2632,13 @@ function details(map, root, x, z, low, trees) {
     liong(props, map, lamps, low);
   landmarks(props, map, lamps, x, z, low);
   promenade(props, map, lamps, x, z);
+  geometric.push(
+    ...selectNear(treeCandidates, x, z, budget.radius, budget.street),
+  );
+  const chosen = new Set(geometric);
+  for (const t of treeCandidates) if (!chosen.has(t)) renderTree(t);
   bake(props);
+  addProceduralTrees(root, geometric, budget, !low);
   return lamps;
 }
 

@@ -10,7 +10,7 @@ const enamel = applyProceduralSurface(new T.MeshPhongMaterial({
   vertexColors: true,
   shininess: 62,
   specular: 0x686868,
-}),"paint");
+}),"paint",true);
 const windowPane = new T.MeshPhongMaterial({
   vertexColors: true,
   side: T.DoubleSide,

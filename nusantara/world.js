@@ -35,6 +35,9 @@ export function buildWorld(scene, profile = "low") {
       const pos = m.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++)
         pos.setX(i, pos.getX(i) + bend(pos.getZ(i)));
+      pos.needsUpdate=true;
+      m.geometry.computeVertexNormals();
+      m.geometry.computeBoundingSphere();
     }
     addProceduralTrees(o, vegetation.get(o) || [], visualBudget, true);
     addProceduralRice(o, paddies.get(o) || [], breeze);
@@ -318,10 +321,10 @@ export function buildWorld(scene, profile = "low") {
       urban = mid > -50 || mid < -210;
     for (let i = 0; i < 16; i++) {
       const z = start + i * 2 + 1;
-      box(p, 0, -0.07, z, 8, 0.14, 2.012, 0xe4e6ee, "road");
+      box(p, 0, -0.07, z, 8, 0.14, 2, 0xe4e6ee, "road");
       for (const x of [-3.78, 3.78, 0])
         if (x || i % 3 === 1)
-          box(p, x, 0.008, z, x ? 0.095 : 0.123, 0.011, 2.016, white);
+          box(p, x, 0.008, z, x ? 0.095 : 0.123, 0.011, 2, white);
     }
     for (const s of [-1, 1]) {
       const side = s * 6.7;

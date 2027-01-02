@@ -171,8 +171,8 @@ function masonry() {
   materials = {};
   for (const kind of ["stone", "lotus", "grille", "square", "round"]) {
     const holes = kind === "grille" || kind === "square";
-    const mat = new T.MeshLambertMaterial({
-      map: texture(kind),
+    const mat = new T.MeshPhongMaterial({
+      map: texture(kind), shininess:7, specular:0x101410,
       side: holes ? T.DoubleSide : T.FrontSide,
       alphaTest: holes ? 0.5 : 0,
     });
@@ -185,7 +185,7 @@ function masonry() {
      vMapUv=uv*vec2(abs(normal.x)>.5?dims.z:dims.x,abs(normal.y)>.5?dims.z:dims.y)/3.4;`,
         );
       };
-    applyProceduralSurface(mat, "stone");
+    applyProceduralSurface(mat,"stone",true);
     materials[kind] = mat;
   }
   return materials;

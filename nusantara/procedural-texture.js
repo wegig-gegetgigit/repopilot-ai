@@ -105,6 +105,8 @@ export function applyProceduralSurface(mat,kind,normalDetail=false) {
   const before=mat.onBeforeCompile, cache=mat.customProgramCacheKey.bind(mat);
   const key=cache();
   mat.userData.proceduralSurface=kind;
+  const weather=["wall","facades","stone","wood","roof","tile","road","soil","bark"].includes(kind);
+  if(weather)mat.userData.weathering=true;
   mat.onBeforeCompile=function(s,renderer){
     before.call(this,s,renderer);
     s.uniforms.procDetail={value:lookup.albedo};
@@ -121,12 +123,21 @@ export function applyProceduralSurface(mat,kind,normalDetail=false) {
         +texture2D(procDetail,procPos.xz*procScale).r*weights.y
         +texture2D(procDetail,procPos.xy*procScale).r*weights.z;
       diffuseColor.rgb*=1.+(detail-.5)*2.*procStrength;
+      ${weather?`
+      // Broad, non-animated stains and streaks washed into the original surface.
+      float age=texture2D(procDetail,vec2(procPos.x+procPos.z,procPos.y*.34)*.085).r;
+      float moss=smoothstep(.54,.78,age)*(.22+.48*pn.y);
+      diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.68,.76,.52),moss*.38);
+      diffuseColor.rgb*=1.-.14*smoothstep(.57,.82,age)*(.4+.6*(1.-pn.y));
+      `:""}
+      
       `);
   };
   mat.customProgramCacheKey=()=>key+"|procedural:"+kind;
-  if(normalDetail&&mat.isMeshStandardMaterial){
+  if(normalDetail&&(mat.isMeshStandardMaterial||mat.isMeshPhongMaterial)){
     mat.normalMap=lookup.normal;
-    mat.normalScale.set(.29,.29);
+    const strength=kind==="skin"?.08:kind==="cloth"?.18:kind==="paint"?.08:kind==="stone"||kind==="bark"?.45:.3;
+    mat.normalScale.set(strength,strength);
   }
   return mat;
 }

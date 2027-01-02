@@ -82,6 +82,8 @@ gl.domElement.addEventListener("webglcontextlost", (e) => {
   );
   setPref("lj-quality", "eco");
 });
+gl.toneMapping=T.ACESFilmicToneMapping;
+gl.toneMappingExposure=1.14;
 document.body.append(gl.domElement);
 let shoulder = 0;
 let scale = 1,
@@ -940,6 +942,7 @@ let night = false,
 function lighting(dark, golden = false) {
   timeMode = visualMode(dark, golden);
   look = palettes[timeMode];
+  gl.toneMappingExposure=timeMode==="night"?1.28:timeMode==="golden"?1.08:1.14;
   night = timeMode === "night";
   wet.value = Number(night);
   dome.material.color.set(look.sky);

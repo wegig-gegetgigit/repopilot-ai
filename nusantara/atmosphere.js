@@ -42,7 +42,7 @@ export function fogDensity(mode, geo, visiting = false, panorama = false, low = 
 
 // Only one point light follows the nearest lamp. A linear scan preserves
 // stable tie order and avoids copying and sorting every lamp on each frame.
-export function nearestLamp(lamps, p) {
+export function nearestLamp(lamps, p, previous = null) {
   let closest, best = Infinity;
   for (const lamp of lamps) {
     const d = (lamp.x - p.x) ** 2 + (lamp.y - p.y) ** 2 + (lamp.z - p.z) ** 2;
@@ -50,6 +50,11 @@ export function nearestLamp(lamps, p) {
       closest = lamp;
       best = d;
     }
+  }
+  // Hysteresis prevents rapid swaps around equidistant street lamps.
+  if (previous && lamps.includes(previous)) {
+    const d = (previous.x-p.x)**2 + (previous.y-p.y)**2 + (previous.z-p.z)**2;
+    if (d <= (Math.sqrt(best)+2.5)**2) return previous;
   }
   return closest;
 }

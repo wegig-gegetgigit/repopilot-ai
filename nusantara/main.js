@@ -29,7 +29,7 @@ const geo =
   new URLSearchParams(location.search).get("mode") !== "misi";
 const $ = (id) => document.getElementById(id);
 const scene = new T.Scene(),
-  cam = new T.PerspectiveCamera(54, 1, 0.065, 950);
+  cam = new T.PerspectiveCamera(54, 1, 0.16, 950);
 function getPref(key) {
   try {
     return localStorage.getItem(key);
@@ -67,7 +67,8 @@ let gl;
 try {
   if (geo && !globalThis.DecompressionStream) throw Error("gzip unavailable");
   gl = new T.WebGLRenderer({
-    antialias: !low || profile === "balanced",
+    antialias: true,
+    logarithmicDepthBuffer: true,
     powerPreference: low ? "low-power" : "default",
   });
 } catch (err) {
@@ -84,8 +85,13 @@ gl.domElement.addEventListener("webglcontextlost", (e) => {
 document.body.append(gl.domElement);
 let shoulder = 0;
 let scale = 1,
-  slowFrames = 0;
+  slowFrames = 0,
+  resizePending = false,
+  scaleDirection = 0,
+  scaleSamples = 0;
+function requestResize() { resizePending = true; }
 function resize() {
+  resizePending = false;
   gl.setPixelRatio(
     pixelRatio(profile, innerWidth, innerHeight, devicePixelRatio, scale),
   );
@@ -111,7 +117,7 @@ function showMetrics() {
     (hd ? " · Tekstur 2K" : " · Tekstur 1K") +
     (hd !== useHD(preference) ? " · Muat ulang untuk ganti tekstur" : "");
 }
-onresize = resize;
+onresize = requestResize;
 resize();
 const dome = new T.Mesh(
   new T.SphereGeometry(760, 40, 20),
@@ -857,6 +863,14 @@ async function stream() {
     if (token === generation) mapBusy = false;
   }
 }
+let previousLamp = null;
+const lampTarget = new T.Vector3();
+function followLamp(lamps, p, fallback, dt, override = null) {
+  previousLamp = nearestLamp(lamps, p, previousLamp);
+  lampTarget.copy(override || previousLamp || fallback);
+  if (lights[0].position.distanceTo(lampTarget) > 100) lights[0].position.copy(lampTarget);
+  else lights[0].position.lerp(lampTarget, 1 - Math.exp(-dt * 5));
+}
 const lights = [
   new T.PointLight(0xffb355, 0, 18, 1.6),
   new T.PointLight(0xffc27c, 0, 18, 1.6),
@@ -875,6 +889,9 @@ const contact = new T.Mesh(
     map: shadowTex,
     transparent: true,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
   }),
 );
 contact.rotation.x = -Math.PI / 2;
@@ -912,7 +929,8 @@ function quality() {
   shadowLabel = "Shadow " + shadowMapper.budget().size;
   lastShadow = Infinity;
   scale = 1;
-  resize();
+  scaleDirection = scaleSamples = 0;
+  requestResize();
 }
 quality();
 let night = false,
@@ -1738,14 +1756,10 @@ function move(dt) {
       }
     }
     if (night) {
-      const near = nearestLamp(world.lamps, p);
       const courtyard = Math.hypot(x - 154, z - 130) < 43;
-      if (courtyard) {
-        lights[0].position.set(154, world.map.height(154, 134) + 5.2, 131);
-        lights[0].intensity = 235;
-      } else if (near) lights[0].position.copy(near);
-      else lights[0].position.set(x, ground + 6, z);
-      if (!courtyard) lights[0].intensity = 89;
+      followLamp(world.lamps, p, new T.Vector3(x, ground + 6, z), dt,
+        courtyard ? new T.Vector3(154, world.map.height(154, 134) + 5.2, 131) : null);
+      lights[0].intensity = damp(lights[0].intensity, courtyard ? 235 : 89, 5, dt);
       lights[1].position.set(
         x - 3 * Math.sin(facing),
         ground + 2.6,
@@ -1788,9 +1802,7 @@ function move(dt) {
   }
   if (!manual && night !== z < -208) lighting(z < -208);
   if (night) {
-    const near = nearestLamp(world.lamps, p);
-    if (near) lights[0].position.copy(near);
-    else lights[0].position.set(x, ground + 6, z);
+    followLamp(world.lamps, p, new T.Vector3(x, ground + 6, z), dt);
     lights[1].position.set(
       7 + bend(z),
       3.1,
@@ -1887,6 +1899,9 @@ function frame(t) {
   if (low && elapsed < (eco ? 30 : 22)) return;
   last = t;
   const dt = Math.min(0.09, elapsed / 1000);
+  // Canvas resize clears its drawing buffer. Resize only immediately BEFORE
+  // drawing a frame, never after render or while a loading/menu screen pauses it.
+  if (resizePending) resize();
   if (inside) {
     room.tick(
       dt,
@@ -1916,15 +1931,6 @@ function frame(t) {
     passenger?.body,
     ...(worker?.shadowActors || []),
   ];
-  if (night) {
-    nightSpot.position.copy(lights[0].position);
-    nightSpot.target.position.set(
-      nightSpot.position.x,
-      nightSpot.position.y - 8,
-      nightSpot.position.z,
-    );
-    nightSpot.target.updateMatrixWorld();
-  }
   const shadowCenter = panorama ? { x: BX, y: BASE + 9, z: BZ } : p;
   shadowMapper.update(
     t,
@@ -1934,6 +1940,7 @@ function frame(t) {
     lastShadow === Infinity,
     panorama,
     night,
+    lights[0].position,
   );
   lastShadow = p.z;
   contact.material.opacity = 0.55;
@@ -1974,14 +1981,14 @@ function frame(t) {
       return;
     }
     if (low) {
-      const next = clamp(
-        scale + (ms > 55 ? -0.06 : ms < 39 ? 0.06 : 0),
-        profiles[profile].minScale,
-        1,
-      );
-      if (next !== scale) {
-        scale = next;
-        resize();
+      // Prevent rapid resolution oscillation and blank frames during adjustment.
+      const direction = ms > 62 ? -1 : ms < 32 ? 1 : 0;
+      scaleSamples = direction && direction === scaleDirection ? scaleSamples + 1 : 1;
+      scaleDirection = direction;
+      if (direction && scaleSamples >= (direction < 0 ? 2 : 4)) {
+        const next = clamp(scale + direction * 0.06, profiles[profile].minScale, 1);
+        if (next !== scale) { scale = next; requestResize(); }
+        scaleSamples = 0;
       }
     }
     frames = total = 0;

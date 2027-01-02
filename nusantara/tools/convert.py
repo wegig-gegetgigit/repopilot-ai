@@ -1,8 +1,8 @@
 """Build meter-scale GLB tiles from a Java subextract and SRTM HGT."""
 
+import argparse
 import gzip
 import json
-import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -11,9 +11,18 @@ import numpy as np
 import osmium
 import trimesh
 
-out = Path(sys.argv[3])
+from expansion_plan import plan
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("pbf", type=Path)
+parser.add_argument("elevation", type=Path, help="S08E110.hgt.gz")
+parser.add_argument("out", type=Path)
+parser.add_argument("boundary", type=Path, nargs="?")
+parser.add_argument("--extend", type=Path, help="Route JSON; extend a staged copy of an existing map")
+args = parser.parse_args()
+out = args.out
 out.mkdir(parents=True, exist_ok=True)
-dem = np.frombuffer(gzip.open(sys.argv[2]).read(), ">i2").reshape(3601, 3601)
+dem = np.frombuffer(gzip.open(args.elevation).read(), ">i2").reshape(3601, 3601)
 # Local equirectangular coordinates, north is -Z.
 lon, lat = 110.2177, -7.477
 sx, sz = 110340, 110600
@@ -43,11 +52,11 @@ places["Borobudur"] = [-1534, 14474]
 cells.update((i, j) for i in range(-2, 4) for j in range(6, 9))
 # Optional fourth argument is the exported OSM administrative boundary.
 border = []
-if len(sys.argv) > 4:
+if args.boundary and not args.extend:
     from shapely.affinity import affine_transform
     from shapely.geometry import box, shape
 
-    records = json.loads(Path(sys.argv[4]).read_text())["features"]
+    records = json.loads(args.boundary.read_text())["features"]
     region = next(
         shape(f["geometry"]) for f in records if f["properties"].get("wikidata") == "Q10621"
     )
@@ -62,6 +71,20 @@ if len(sys.argv) > 4:
     for polygon in getattr(region, "geoms", [region]):
         border.append([[round(x), round(z)] for x, z in polygon.simplify(30).exterior.coords])
     print("Coverage:", len(cells), flush=True)
+base = None
+if args.extend:
+    if args.boundary:
+        parser.error("An extension retains the existing administrative boundary")
+    base = json.loads((out / "index.json").read_text())
+    if any(not (out / tile["file"]).is_file() for tile in base["tiles"]):
+        parser.error("Use a complete staged copy of the existing map")
+    extension = plan(base, json.loads(args.extend.read_text()))
+    cells = {tuple(cell) for cell in extension["new_cells"]}
+    places = {**base["places"], **extension["places"]}
+    border = base.get("border", [])
+    if not cells:
+        parser.error("The extension adds no new cells")
+    print("Extension:", len(cells), "new cells;", extension["total_tiles"], "total", flush=True)
 data = defaultdict(list)
 widths = {
     "motorway": 10,
@@ -76,7 +99,7 @@ widths = {
     "track": 2,
 }
 stream = (
-    osmium.FileProcessor(sys.argv[1])
+    osmium.FileProcessor(str(args.pbf))
     .with_locations()
     .with_filter(osmium.filter.EntityFilter(osmium.osm.WAY))
     .with_filter(osmium.filter.KeyFilter("highway", "building", "waterway", "railway"))
@@ -135,7 +158,7 @@ colors = {
     "water": [65, 153, 202],
     "rail": [85, 65, 54],
 }
-tiles = []
+tiles = list(base["tiles"]) if base else []
 for i, j in sorted(cells):
     x0, z0 = i * size, j * size
     scene = trimesh.Scene()
@@ -216,21 +239,22 @@ for i, j in sorted(cells):
     blob = scene.export(file_type="glb")
     (out / filename).write_bytes(blob)
     tiles.append(dict(file=filename, x=x0, z=z0, bytes=len(blob), counts=counts))
-(out / "index.json").write_text(
-    json.dumps(
-        dict(
-            origin=[lon, lat],
-            metersPerDegree=[sx, sz],
-            size=size,
-            places=places,
-            border=border,
-            heights={
-                n: round(float(elevation(np.array(x), np.array(z))), 1)
-                for n, (x, z) in places.items()
-            },
-            tiles=tiles,
-            credit="© OpenStreetMap contributors (ODbL), SRTM via AWS Terrain Tiles",
-        ),
-        indent=1,
-    )
+heights = dict(base["heights"]) if base else {}
+for n, (x, z) in places.items():
+    if n not in heights:
+        heights[n] = round(float(elevation(np.array(x), np.array(z))), 1)
+manifest = dict(base) if base else {}
+manifest.update(
+    origin=[lon, lat],
+    metersPerDegree=[sx, sz],
+    size=size,
+    places=places,
+    border=border,
+    heights=heights,
+    tiles=tiles,
+    credit="© OpenStreetMap contributors (ODbL), SRTM via AWS Terrain Tiles",
 )
+# The old manifest remains authoritative until every new GLB has been written.
+temporary = out / "index.json.tmp"
+temporary.write_text(json.dumps(manifest, indent=1))
+temporary.replace(out / "index.json")

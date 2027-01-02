@@ -1,0 +1,25 @@
+{
+  "description": "Secang to Temanggung city; OSM node coordinates read directly from the existing local.osm.pbf. Corridor cells are only a selection mask, not invented road geometry.",
+  "source": "Geofabrik Java OpenStreetMap extract 2026-12-29T21:22:51Z, ODbL 1.0",
+  "radius": 1,
+  "stops": [
+    {
+      "name": "Secang",
+      "osm_node": 10951571617,
+      "lon": 110.2466547,
+      "lat": -7.3919105
+    },
+    {
+      "name": "Temanggung",
+      "osm_node": 10957525360,
+      "lon": 110.1755869,
+      "lat": -7.3162826,
+      "access": {
+        "x": -4653,
+        "z": -17728,
+        "osm_way": 770740263,
+        "reason": "Snapped to mapped driveable secondary road, outside mapped building footprints; 47.25 metres from city node."
+      }
+    }
+  ]
+}

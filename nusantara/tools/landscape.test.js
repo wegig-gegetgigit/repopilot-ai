@@ -45,7 +45,8 @@ test("all road width overrides belong to matching mapped ways, preserve explicit
         ),
       );
   }
-  assert.equal(n, 32495);
+  const manifest = JSON.parse(readFileSync("public/map/index.json"));
+  assert.equal(n, manifest.places.Temanggung ? 35574 : 32495);
 });
 test("different neighbourhoods and spawn cycles rotate the cast without duplicates", () => {
   assert.equal(new Set(residents.map((r) => r[1])).size, 12);

@@ -1,5 +1,6 @@
 import { temple, BX, BZ, BASE, extent } from "./borobudur.js";
 import * as T from "three";
+import { configureMap, setShadowSurfaces } from "./shadow-mapping.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
@@ -17,8 +18,23 @@ controls.minDistance = 70;
 controls.maxDistance = 1400;
 const sun = new T.DirectionalLight(0xfff5d8, 2);
 sun.position.set(-1, 1, 0.6);
-world.add(sun, new T.HemisphereLight(0xffffff, 0xc3cab6, 1.6));
-const draw = () => gl.render(world, cam);
+world.add(sun, sun.target, new T.HemisphereLight(0xffffff, 0xc3cab6, 1.6));
+gl.shadowMap.enabled = true;
+gl.shadowMap.type = T.PCFShadowMap;
+gl.shadowMap.autoUpdate = false;
+configureMap(sun, 1536, 900, -0.00045, 0.7, 1.5);
+const anchor = new T.Vector3(Infinity, Infinity, Infinity);
+const draw = (force = false) => {
+  if (force || anchor.distanceTo(controls.target) > 55) {
+    anchor.copy(controls.target);
+    sun.target.position.copy(anchor);
+    sun.position.copy(anchor).add(new T.Vector3(-1500, 1500, 900));
+    sun.target.updateMatrixWorld();
+    // Static 2km terrain and structures, refreshed on new tiles/focus only.
+    gl.shadowMap.needsUpdate = true;
+  }
+  gl.render(world, cam);
+};
 function resize() {
   gl.setSize(innerWidth, innerHeight);
   cam.aspect = innerWidth / innerHeight;
@@ -45,6 +61,7 @@ async function start() {
   for (const name of Object.keys(places)) select.add(new Option(name, name));
   const landmark = temple(true);
   landmark.position.set(BX, BASE, BZ);
+  setShadowSurfaces(landmark);
   world.add(landmark);
   let center = "";
   function update() {
@@ -115,10 +132,11 @@ async function start() {
               m.material.flatShading = true;
             }
           });
+          setShadowSurfaces(scene);
           world.add(scene);
           state.root = scene;
           report();
-          draw();
+          draw(true);
         },
         undefined,
         () => {
@@ -140,7 +158,7 @@ async function start() {
     }
     controls.update();
     update();
-    draw();
+    draw(true);
   }
   controls.addEventListener("change", () => {
     update();

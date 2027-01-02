@@ -203,6 +203,6 @@ export function paddy(map, root, x, z, r, low, Batch) {
   );
   if (stems.p.length) {
     stems.finish(root, plants());
-    root.children.at(-1).castShadow = false;
+    root.children.at(-1).castShadow = !map.eco;
   }
 }

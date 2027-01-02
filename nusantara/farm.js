@@ -41,7 +41,7 @@ export function fieldWorker(scene) {
     cyl(g, 0, 0.49, 0, 0.347, 0.086, 0.347, 0x78502a);
     bundles.push(bake(g));
   }
-  return (map, x, z, t, n) => {
+  const update = (map, x, z, t, n) => {
     const [a, b] = farmer,
       d = Math.hypot(a - x, b - z);
     body.visible = d < 65;
@@ -67,4 +67,6 @@ export function fieldWorker(scene) {
       }
     });
   };
+  update.shadowActors = [body, ...bundles];
+  return update;
 }

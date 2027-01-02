@@ -1,6 +1,7 @@
 import * as T from "three";
 import rice from "./rice.json";
 import { paint } from "./kit.js";
+import { riceBudgets, addProceduralRice } from "./procedural-geometry.js";
 
 export const riceField = (id) => Object.hasOwn(rice, id);
 export const breeze = { value: 0 };
@@ -80,6 +81,12 @@ export function paddy(map, root, x, z, r, low, Batch) {
     stems = new Batch(),
     banks = new Batch();
   const soil = new T.Color(0x807136);
+  const rice3D = [],
+    riceBudget = map.eco
+      ? riceBudgets.eco
+      : low
+        ? riceBudgets.low
+        : riceBudgets.high;
   function sample(u, v) {
     const i =
       4 * (Math.floor((u - x + r) * 2) + w * Math.floor((v - z + r) * 2));
@@ -136,6 +143,20 @@ export function paddy(map, root, x, z, r, low, Batch) {
       );
       const count = d < (low ? 225 : 720) ? 3 : d < 1350 ? 2 : 1;
       const h = (kind === 1 ? 0.83 : 0.65) + n * 0.16;
+      if (d <= riceBudget.radius ** 2) {
+        rice3D.push({
+          x: u,
+          z: v,
+          y,
+          h: h * 1.22,
+          color: kind === 1 ? 0x9ca34b : 0x79a04a,
+          cardColor: col,
+          n,
+          count,
+          d,
+        });
+        continue;
+      }
       for (let k = 0; k < count; k++) {
         const angle = k * 1.57 + n * 0.58,
           dx = 0.74 * Math.cos(angle),
@@ -152,6 +173,26 @@ export function paddy(map, root, x, z, r, low, Batch) {
       }
     }
   }
+  rice3D.sort((a, b) => a.d - b.d || a.x - b.x || a.z - b.z);
+  for (const p of rice3D.slice(riceBudget.cap)) {
+    const col = p.cardColor;
+    for (let k = 0; k < p.count; k++) {
+      const angle = k * 1.57 + p.n * 0.58,
+        dx = 0.74 * Math.cos(angle),
+        dz = 0.74 * Math.sin(angle);
+      const a = p.x + 0.12 * p.n,
+        b = p.z + (k === 2 ? 0.36 : 0),
+        h = p.h / 1.22;
+      stems.quad(
+        [a - dx, p.y - 0.12, b - dz],
+        [a + dx, p.y - 0.12, b + dz],
+        [a + dx, p.y + h, b + dz],
+        [a - dx, p.y + h, b - dz],
+        col,
+      );
+    }
+  }
+  addProceduralRice(root, rice3D.slice(0, riceBudget.cap), breeze);
   banks.finish(
     root,
     new T.MeshLambertMaterial({

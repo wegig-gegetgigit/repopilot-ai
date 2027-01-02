@@ -1,6 +1,11 @@
 import * as T from "three";
 import { box, cyl, rod, ball, group, bake, paint } from "./kit.js";
 import { person } from "./people.js";
+import {
+  configureMap,
+  shadowProfiles,
+  setShadowSurfaces,
+} from "./shadow-mapping.js";
 const routines = [
   [
     "Masak di dapur",
@@ -18,7 +23,27 @@ export function interior() {
     daylight = new T.PointLight(0xfff6d9, 27, 10);
   light.position.set(-1, 3.25, 1.2);
   daylight.position.set(2.7, 2.24, -2.8);
-  scene.add(ambient, light, daylight);
+  const windowLight = new T.DirectionalLight(0xffe1b3, 1.1);
+  windowLight.position.set(2.7, 5.5, -2.5);
+  windowLight.target.position.set(0, 0, 0);
+  scene.add(ambient, light, daylight, windowLight, windowLight.target);
+  let shadowProfile = "",
+    lastMap = -Infinity;
+  function shadows(gl, profile, time, pressure) {
+    const next = profile === "eco" || profile === "low" ? 512 : 1024;
+    if (shadowProfile !== profile) {
+      configureMap(windowLight, next, 7, -0.0004, 0.023, 1.5);
+      shadowProfile = profile;
+      lastMap = -Infinity;
+    }
+    if (
+      time - lastMap >=
+      shadowProfiles[profile].interval * (pressure ? 3 : 1)
+    ) {
+      gl.shadowMap.needsUpdate = true;
+      lastMap = time;
+    }
+  }
   const shell = group(scene);
   const timber = 0x78452b,
     teak = 0x48291c,
@@ -171,6 +196,7 @@ export function interior() {
     );
   }
   bake(shell);
+  setShadowSurfaces(shell);
   const shade = paint(64, 64, (c) => {
     const r = c.createRadialGradient(32, 32, 2, 32, 32, 32);
     r.addColorStop(0, "#180a03aa");
@@ -193,6 +219,8 @@ export function interior() {
     shadow(w * 3.1, d * 3).position.set(x, 0.035, z);
   const hero = person(scene, 0xbcae73),
     resident = person(scene, 0x984733, 4);
+  setShadowSurfaces(hero.body);
+  setShadowSurfaces(resident.body);
   const foot = shadow(1.3, 1.1),
     base = shadow(1.2, 1.2);
   const steam = Array.from({ length: 6 }, () =>
@@ -291,6 +319,7 @@ export function interior() {
   }
   return {
     tick,
+    shadows,
     scene,
     cam,
     enter,

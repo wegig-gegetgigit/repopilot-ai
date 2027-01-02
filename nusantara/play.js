@@ -607,6 +607,7 @@ export function activities(scene, world, message, progress) {
       ...fleet,
       ...world.vehicles,
       ...world.walkers.map((w) => ({ o: w.body })),
+      ...vendors.map((w) => ({ o: w.body })),
       { o: officer.body },
     ],
     get kind() {

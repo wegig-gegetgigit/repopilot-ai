@@ -208,7 +208,7 @@ export function addProceduralRice(root, plants, breeze) {
     side: T.DoubleSide,
     userData: { local: true },
   });
-  m.onBeforeCompile = (s) => {
+  const windShader = (s) => {
     s.uniforms.windTime = breeze;
     s.vertexShader =
       "uniform float windTime;\n" +
@@ -217,6 +217,12 @@ export function addProceduralRice(root, plants, breeze) {
         "#include <begin_vertex>\n transformed.x += position.y*position.y*.085*sin(windTime*3.0+instanceMatrix[3].x*.9+instanceMatrix[3].z*.6);",
       );
   };
+  m.onBeforeCompile = windShader;
+  const depth = new T.MeshDepthMaterial({
+    depthPacking: T.RGBADepthPacking,
+    side: T.DoubleSide,
+  });
+  depth.onBeforeCompile = windShader;
   const mesh = new T.InstancedMesh(g, m, plants.length),
     tmp = new T.Object3D();
   mesh.name = "procedural-rice-blades";
@@ -233,7 +239,8 @@ export function addProceduralRice(root, plants, breeze) {
   mesh.instanceMatrix.needsUpdate = true;
   mesh.instanceColor.needsUpdate = true;
   mesh.computeBoundingSphere();
-  mesh.castShadow = false;
+  mesh.customDepthMaterial = depth;
+  mesh.castShadow = mesh.receiveShadow = true;
   root.add(mesh);
   return mesh;
 }

@@ -438,7 +438,7 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
   };
   const mesh = new T.Mesh(geo, mat);
   mesh.position.set(x, 0, z);
-  mesh.receiveShadow = true;
+  mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
 }
 // Batch thousands of facade panels into one vertex buffer per material.
@@ -1797,7 +1797,6 @@ function buildings(map, root, x, z, r, low) {
     mat.userData.local = true;
     panels.finish(root, mat);
   }
-  const start = root.children.length;
   facades.finish(root, material("facades"));
   roofs.finish(root, material("roof"));
   backs.finish(root, material("wall"));
@@ -1806,10 +1805,6 @@ function buildings(map, root, x, z, r, low) {
   stone.finish(root, material("stone"));
   glass.finish(root, glazing);
   litWindows.finish(root, litPane);
-  // Low-resolution shadow texels cause stippling on shallow recesses.
-  if (low)
-    for (let i = start; i < root.children.length; i++)
-      root.children[i].receiveShadow = false;
   bake(rows);
   return walls;
 }
@@ -1872,7 +1867,7 @@ function groves(map, root, x, z, r, low) {
   const budget = map.eco ? budgets.eco : low ? budgets.low : budgets.high;
   const near = selectNear(candidates, x, z, budget.radius, budget.grove);
   const chosen = new Set(near);
-  addProceduralTrees(root, near, budget, !low);
+  addProceduralTrees(root, near, budget, true);
   for (const t of candidates) {
     if (chosen.has(t)) continue;
     const { x: u, z: v, y, h, w: width, kind, n } = t,
@@ -2638,7 +2633,7 @@ function details(map, root, x, z, low, trees) {
   const chosen = new Set(geometric);
   for (const t of treeCandidates) if (!chosen.has(t)) renderTree(t);
   bake(props);
-  addProceduralTrees(root, geometric, budget, !low);
+  addProceduralTrees(root, geometric, budget, true);
   return lamps;
 }
 
@@ -2649,6 +2644,7 @@ function dispose(root) {
     if (!o.isMesh) return;
     if (o.isInstancedMesh) o.dispose();
     o.geometry.dispose();
+    o.customDepthMaterial?.dispose();
     if (o.material.userData.local) {
       o.material.map?.dispose();
       o.material.userData.shade?.dispose();
@@ -2769,6 +2765,7 @@ export function streetWorld(scene) {
         forest.setMatrixAt(i, dummy.matrix);
         forest.setColorAt(i, new T.Color(i % 2 ? 0x506336 : 0x79844a));
       }
+      forest.castShadow = forest.receiveShadow = true;
       root.add(forest);
       const model = temple(low);
       model.position.set(BX, BASE, BZ);

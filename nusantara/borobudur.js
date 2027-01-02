@@ -521,8 +521,8 @@ export function temple(low) {
       mesh.setMatrixAt(i, temp.matrix);
       mesh.setColorAt(i, new T.Color().setScalar(shade));
     });
-    mesh.castShadow = !low && mat !== "shadow";
-    mesh.receiveShadow = true;
+    mesh.castShadow = mat !== "shadow";
+    mesh.receiveShadow = mat !== "shadow";
     root.add(mesh);
   }
   return root;

@@ -96,6 +96,7 @@ export function ojek(actor) {
     };
   }
   return {
+    body,
     reset,
     blocked,
     update,

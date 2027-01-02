@@ -1,4 +1,10 @@
 import * as T from "three";
+import {
+  addProceduralTrees,
+  addProceduralRice,
+  budgets,
+} from "./procedural-geometry.js";
+import { breeze } from "./paddy.js";
 import { group, bake, box, part, ball, cyl, rod, rnd, paint } from "./kit.js";
 import { scooter, person, angkot } from "./people.js";
 const iron = 0x323537,
@@ -11,7 +17,15 @@ export const bend = (z) =>
 export const slope = (z) => Math.atan((bend(z + 0.1) - bend(z - 0.1)) * 5);
 export const pavement = (x, z) =>
   Math.abs(x) > 4 && Math.abs(x) < 9.4 && (z > -50 || z < -210) ? 0.115 : 0;
-export function buildWorld(scene) {
+export function buildWorld(scene, profile = "low") {
+  const visualBudget =
+    profile === "eco"
+      ? budgets.eco
+      : profile === "high"
+        ? budgets.high
+        : budgets.low;
+  const vegetation = new WeakMap(),
+    paddies = new WeakMap();
   const walls = [],
     chunks = [],
     nightFx = group(scene),
@@ -25,42 +39,24 @@ export function buildWorld(scene) {
       for (let i = 0; i < pos.count; i++)
         pos.setX(i, pos.getX(i) + bend(pos.getZ(i)));
     }
+    addProceduralTrees(o, vegetation.get(o) || [], visualBudget, true);
+    addProceduralRice(o, paddies.get(o) || [], breeze);
     chunks.push({ o, start, end });
   }
   function tree(p, x, z, k = 1) {
-    const g = group(p, x, 0, z);
-    g.scale.setScalar(k);
     block(x, z, 0.65 * k, 0.65 * k);
-    rod(g, [0, 0, 0], [0.26, 4.65, 0.24], 0.52, 0xaea99a, "wood");
-    for (let i = 0; i < 4; i++) {
-      const a = i * 2.4,
-        u = Math.cos(a),
-        v = Math.sin(a);
-      rod(g, [u * 0.52, 0, v * 0.52], [0.07, 1, 0], 0.194, 0x817963, "wood");
-      rod(
-        g,
-        [0.15, 2.8 + i * 0.31, 0.1],
-        [u * 2, 5 + i * 0.33, v * 2],
-        0.176,
-        0xa09b87,
-        "wood",
-      );
-      for (let j = 0; j < 2; j++)
-        part(
-          g,
-          "plane",
-          u * 2,
-          5.3 + i * 0.37,
-          v * 2,
-          5.7,
-          4.9,
-          1,
-          [0x839940, 0x64853a, 0x738739][i % 3],
-          "leaves",
-          j * 1.32,
-          a + j * 1.3,
-        );
-    }
+    if (!vegetation.has(p)) vegetation.set(p, []);
+    vegetation
+      .get(p)
+      .push({
+        x: x + bend(z),
+        y: 0,
+        z,
+        h: 6.6 * k,
+        w: 2.7 * k,
+        kind: "street",
+        color: 0x688541,
+      });
   }
   function fence(p, z) {
     box(p, 9.35, 0.31, z, 0.32, 0.63, 6, plaster, "stone");
@@ -373,6 +369,20 @@ export function buildWorld(scene) {
               "grass",
             );
             box(p, x - s * 4.7, y + 0.04, z, 0.53, 0.32, 4, 0x636b35);
+            if (!paddies.has(p)) paddies.set(p, []);
+            const plants = paddies.get(p);
+            // Four clumps on each of the two nearest plots per side; farther rows retain their ground geometry.
+            if (j < 2)
+              for (let row = 0; row < 4; row++) {
+                const xx = x + s * (row * 2.3 - 3.4);
+                plants.push({
+                  x: xx + bend(z),
+                  z,
+                  y: y + 0.15,
+                  h: 0.8,
+                  color: 0x9eae42,
+                });
+              }
             for (let row = 0; row < 4; row++)
               box(
                 p,
@@ -460,7 +470,7 @@ export function buildWorld(scene) {
   bake(far);
   for (const m of far.children) {
     m.castShadow = false;
-    m.receiveShadow = false;
+    m.receiveShadow = true;
   }
   box(scene, 0, -0.26, -120, 650, 0.43, 660, 0xb2cb82, "grass");
   for (const [x, z, h, w] of [

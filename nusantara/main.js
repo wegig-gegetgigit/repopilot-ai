@@ -1,3 +1,4 @@
+import { createShadowMapper } from "./shadow-mapping.js";
 import { silhouette } from "./silhouette.js";
 import { palettes, visualMode, fogDensity, nearestLamp } from "./atmosphere.js";
 import { shopping, assignment } from "./commissions.js";
@@ -51,6 +52,7 @@ const auto = () =>
   });
 let preference = getPref("lj-quality");
 if (!Object.hasOwn(profiles, preference)) preference = "auto";
+let shadowLabel = "";
 let profile = preference === "auto" ? auto() : preference,
   eco = profile === "eco",
   low = profile !== "high",
@@ -105,6 +107,7 @@ function showMetrics() {
     height +
     " px" +
     (fps ? " · " + fps + " FPS" : "") +
+    (shadowLabel ? " · " + shadowLabel : "") +
     (hd ? " · Tekstur 2K" : " · Tekstur 1K") +
     (hd !== useHD(preference) ? " · Muat ulang untuk ganti tekstur" : "");
 }
@@ -120,13 +123,18 @@ const sun = new T.DirectionalLight(0xffedcb, 2.4),
   ambient = new T.HemisphereLight(0xe5efff, 0xe2bf94, 1.5);
 scene.add(ambient, sun, sun.target);
 scene.fog = new T.FogExp2(0xb6c7d3, 0.0036);
-gl.shadowMap.enabled = !eco;
+gl.shadowMap.enabled = true;
 gl.shadowMap.type = T.PCFShadowMap;
 gl.shadowMap.autoUpdate = false;
 sun.castShadow = true;
 sun.shadow.normalBias = 0.028;
 sun.shadow.bias = -0.00028;
-const world = geo ? streetWorld(scene) : buildWorld(scene);
+// One capped local lamp shadow at night, in addition to directional moonlight.
+const nightSpot = new T.SpotLight(0xffc56c, 45, 25, Math.PI * 0.4, 0.44, 1.7);
+nightSpot.visible = false;
+scene.add(nightSpot, nightSpot.target);
+const shadowMapper = createShadowMapper(gl, sun, nightSpot);
+const world = geo ? streetWorld(scene) : buildWorld(scene, profile);
 let storage;
 try {
   storage = window.localStorage;
@@ -360,7 +368,8 @@ for (const button of document.querySelectorAll("[data-job]"))
   button.onclick = async () => {
     const kind = button.dataset.job;
     const delivery = deliveryJob(kind, mapDB?.manifest.places);
-    if (isCargoJob(kind) && !delivery) return message("Tujuan belum tersedia di peta ini");
+    if (isCargoJob(kind) && !delivery)
+      return message("Tujuan belum tersedia di peta ini");
     $("board").close();
     navigation.guide(null);
     const home = kind === "visit";
@@ -449,9 +458,14 @@ for (const button of document.querySelectorAll("[data-job]"))
         cameraReach = 7.65;
         job = delivery;
         const [a, b] = job.points[0];
-        navigation.guide({ x: a, z: b, name: job.destination }, false, { x, z });
+        navigation.guide({ x: a, z: b, name: job.destination }, false, {
+          x,
+          z,
+        });
         if (kind === "cargo-temanggung")
-          message("Ekspedisi · Antar paket ke Temanggung dengan MPV. Berhenti saat tiba.");
+          message(
+            "Ekspedisi · Antar paket ke Temanggung dengan MPV. Berhenti saat tiba.",
+          );
       } else message("Uji jalan  ·  " + button.textContent.trim());
     }
   };
@@ -655,7 +669,11 @@ function updateJob(dt) {
   const [a, b] = job.points[0],
     dist = Math.hypot(x - a, z - b),
     cargo = isCargoJob(job.kind);
-  if (cargo ? cargoArrival(job, dist, ride, speed, play.kind, play.wanted) : dist < 2.15 && !ride) {
+  if (
+    cargo
+      ? cargoArrival(job, dist, ride, speed, play.kind, play.wanted)
+      : dist < 2.15 && !ride
+  ) {
     job.points.shift();
     if (!job.points.length) {
       if (cargo) navigation.guide(null);
@@ -681,7 +699,8 @@ function updateJob(dt) {
         Math.ceil(job.time) +
         " dtk";
   const angle = Math.atan2(a - x, z - b) + yaw;
-  if (cargo && dist > 20) activity("Antar paket ke " + job.destination + "  ·  Ikuti GPS");
+  if (cargo && dist > 20)
+    activity("Antar paket ke " + job.destination + "  ·  Ikuti GPS");
   else
     activity(
       title +
@@ -877,32 +896,20 @@ const hero = person(scene, 0x818462),
   bike = scooter(scene, 0x343637);
 for (const mob of [hero.body, bike, ...world.traffic.map((v) => v.o)])
   mob.traverse((m) => (m.castShadow = false));
+hero.body.userData.shadowPriority = true;
+bike.userData.shadowPriority = true;
 const silhouetteFx = silhouette(scene, hero);
-let lastShadow = Infinity;
+let lastShadow = Infinity,
+  shadowPressure = false,
+  fastFrames = 0;
 T.DefaultLoadingManager.onLoad = () => {
   lastShadow = Infinity;
 };
 function quality() {
-  slowFrames = 0;
-  gl.shadowMap.enabled = !eco;
-  gl.shadowMap.type =
-    profile === "low" || eco ? T.BasicShadowMap : T.PCFShadowMap;
-  sun.shadow.bias = low ? -0.0011 : -0.00053;
-  sun.shadow.normalBias = low ? 0.065 : 0.04;
-  const r = low ? 25 : 33;
-  Object.assign(sun.shadow.camera, {
-    left: -r,
-    right: r,
-    top: r,
-    bottom: -r,
-    far: 160,
-  });
-  sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.mapSize.setScalar(
-    profile === "balanced" ? 1536 : low ? 768 : 2048,
-  );
-  sun.shadow.map?.dispose();
-  sun.shadow.map = null;
+  slowFrames = fastFrames = 0;
+  shadowPressure = false;
+  shadowMapper.configure(profile);
+  shadowLabel = "Shadow " + shadowMapper.budget().size;
   lastShadow = Infinity;
   scale = 1;
   resize();
@@ -926,13 +933,16 @@ function lighting(dark, golden = false) {
   scene.fog.color.set(look.fogColor);
   scene.fog.density = fogDensity(timeMode, geo, false, false, low);
   // Match the existing projected SRTM landscape to the sky colour.
-  world.horizon?.traverse((mesh) => mesh.material?.color?.set(look.horizonTint));
+  world.horizon?.traverse((mesh) =>
+    mesh.material?.color?.set(look.horizonTint),
+  );
   world.nightFx.visible = night;
   $("sun").classList.toggle("night", night);
   $("golden").setAttribute("aria-pressed", String(timeMode === "golden"));
   $("golden").textContent =
     "Cahaya sore · " + (timeMode === "golden" ? "Aktif" : "Mati");
   lights.forEach((l) => (l.intensity = night ? 89 : 0));
+  nightSpot.visible = night;
   // Sun angle changed; refresh the existing shadow map once at the next frame.
   lastShadow = Infinity;
 }
@@ -1106,7 +1116,9 @@ if (geo) {
     .init()
     .then((db) => {
       mapDB = db;
-      const hasTemanggung = Boolean(deliveryJob("cargo-temanggung", db.manifest.places));
+      const hasTemanggung = Boolean(
+        deliveryJob("cargo-temanggung", db.manifest.places),
+      );
       progress.enableCargoTemanggung(hasTemanggung);
       $("temanggungJob").hidden = !hasTemanggung;
       const locationName =
@@ -1684,24 +1696,15 @@ function move(dt) {
   dome.position.copy(cam.position);
   for (const { o, start, end } of world.chunks)
     o.visible = z > start - (low ? 48 : 92) && z < end + (low ? 48 : 92);
-  if (
-    Math.abs(z - lastShadow) > 12 ||
-    Math.abs(p.x - sun.target.position.x) > 12
-  ) {
-    sun.target.position.set(p.x, ground, z);
-    sun.position.set(
-      p.x + look.solar.x,
-      ground + look.solar.y,
-      z + look.solar.z,
-    );
-    gl.shadowMap.needsUpdate = true;
-    lastShadow = z;
-  }
   if (geo) {
     silhouetteFx.update(
       world.map.height,
       clock,
-      !eco && !night && !visiting && !ride && hero.body.visible,
+      !shadowMapper.active(hero.body) &&
+        !night &&
+        !visiting &&
+        !ride &&
+        hero.body.visible,
       look.solar,
     );
     world.horizon.position.copy(p);
@@ -1894,6 +1897,7 @@ function frame(t) {
         Number(keys.has("KeyW") || keys.has("ArrowUp")) -
         Number(keys.has("KeyS") || keys.has("ArrowDown")),
     );
+    room.shadows?.(gl, profile, t, shadowPressure);
     gl.render(room.scene, room.cam);
     return;
   }
@@ -1901,11 +1905,56 @@ function frame(t) {
   if (geo && !loading) updateJob(dt);
   hud();
   rev();
+  const p = hero.body.position;
+  const shadowActors = [
+    hero.body,
+    bike,
+    ...(play?.shadows || []).map((s) => s.o),
+    ...world.traffic.map((v) => v.o),
+    ...world.locals.map((v) => v.body),
+    customer?.body,
+    passenger?.body,
+    ...(worker?.shadowActors || []),
+  ];
+  if (night) {
+    nightSpot.position.copy(lights[0].position);
+    nightSpot.target.position.set(
+      nightSpot.position.x,
+      nightSpot.position.y - 8,
+      nightSpot.position.z,
+    );
+    nightSpot.target.updateMatrixWorld();
+  }
+  const shadowCenter = panorama ? { x: BX, y: BASE + 9, z: BZ } : p;
+  shadowMapper.update(
+    t,
+    shadowCenter,
+    look.solar,
+    shadowActors,
+    lastShadow === Infinity,
+    panorama,
+    night,
+  );
+  lastShadow = p.z;
+  contact.material.opacity = 0.55;
+  // Actual moving silhouette replaces the old player decal when selected.
+  if (shadowMapper.active(hero.body)) silhouetteFx.mesh.visible = false;
   gl.render(scene, cam);
   // Catch severely GPU-bound frames as well as moderate sustained slowdown.
   slowFrames = elapsed > 100 ? slowFrames + 1 : 0;
-  if (low && slowFrames === 8 && gl.shadowMap.enabled) {
-    gl.shadowMap.enabled = false;
+  fastFrames = elapsed < 55 ? fastFrames + 1 : 0;
+  if (slowFrames >= 8 && !shadowPressure) {
+    shadowPressure = true;
+    shadowMapper.configure(profile, true);
+    shadowLabel = "Shadow " + shadowMapper.budget().size + " · Adaptif";
+    lastShadow = Infinity;
+    showMetrics();
+  } else if (shadowPressure && fastFrames >= 120) {
+    shadowPressure = false;
+    shadowMapper.configure(profile);
+    shadowLabel = "Shadow " + shadowMapper.budget().size;
+    lastShadow = Infinity;
+    showMetrics();
   }
   if (elapsed < 500) {
     total += elapsed;

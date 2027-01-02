@@ -88,6 +88,8 @@ test("rice blades are real 3D mesh, rooted at supplied ground and bounded by cho
   mesh.getMatrixAt(0, m);
   assert.ok(Math.abs(m.elements[13] - 219.94) < 1e-4);
   assert.ok(riceBudgets.eco.cap < riceBudgets.high.cap);
-  assert.equal(mesh.castShadow, false);
+  assert.equal(mesh.castShadow, true);
+  assert.equal(mesh.receiveShadow, true);
+  assert.ok(mesh.customDepthMaterial);
   assert.equal(mesh.material.userData.local, true);
 });

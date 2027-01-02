@@ -4,7 +4,7 @@ export const shadowProfiles = Object.freeze({
   eco: {
     size: 512,
     extent: 22,
-    interval: 220,
+    interval: 65,
     actorRadius: 19,
     actors: 4,
     spot: 256,
@@ -15,7 +15,7 @@ export const shadowProfiles = Object.freeze({
   low: {
     size: 1024,
     extent: 34,
-    interval: 135,
+    interval: 48,
     actorRadius: 35,
     actors: 10,
     spot: 256,
@@ -26,7 +26,7 @@ export const shadowProfiles = Object.freeze({
   balanced: {
     size: 1536,
     extent: 46,
-    interval: 85,
+    interval: 38,
     actorRadius: 48,
     actors: 16,
     spot: 512,
@@ -37,7 +37,7 @@ export const shadowProfiles = Object.freeze({
   high: {
     size: 2048,
     extent: 62,
-    interval: 50,
+    interval: 28,
     actorRadius: 70,
     actors: 32,
     spot: 768,
@@ -102,19 +102,19 @@ export function setShadowSurfaces(root, casts = true, receives = true) {
     mesh.receiveShadow = receives && s.receive;
   });
 }
-export function selectShadowActors(actors, position, budget) {
+export function selectShadowActors(actors, position, budget, wasActive = () => false) {
   return [...new Set(actors.filter(Boolean))]
     .filter((o) => o.visible && o.position)
     .map((o) => ({
       o,
       d: Math.hypot(o.position.x - position.x, o.position.z - position.z),
     }))
-    .filter(({ d }) => d <= budget.actorRadius)
+    .filter(({ d, o }) => d <= budget.actorRadius + (wasActive(o) ? 3 : 0))
     .sort(
       (a, b) =>
         Number(Boolean(b.o.userData.shadowPriority)) -
           Number(Boolean(a.o.userData.shadowPriority)) ||
-        a.d - b.d ||
+        (a.d - (wasActive(a.o) ? 3 : 0)) - (b.d - (wasActive(b.o) ? 3 : 0)) ||
         a.o.id - b.o.id,
     )
     .slice(0, budget.actors)
@@ -169,6 +169,7 @@ export function createShadowMapper(gl, sun, nightSpot) {
     force = false,
     wide = false,
     dark = false,
+    lampPosition = null,
   ) {
     const b = shadowBudget(profile, pressure, wide);
     const key = profile + "/" + b.extent;
@@ -190,7 +191,7 @@ export function createShadowMapper(gl, sun, nightSpot) {
     if (!force && time - last < b.interval) return false;
     last = time;
     const all = [...new Set(actors.filter(Boolean))],
-      chosen = new Set(selectShadowActors(all, position, b));
+      chosen = new Set(selectShadowActors(all, position, b, (o) => active.get(o) === true));
     for (const actor of all) {
       const on = chosen.has(actor);
       if (active.get(actor) !== on) {
@@ -208,7 +209,17 @@ export function createShadowMapper(gl, sun, nightSpot) {
     sun.position.copy(target).addScaledVector(direction, b.extent * 1.7 + 36);
     sun.target.updateMatrixWorld();
     sun.updateMatrixWorld();
-    if (nightSpot) nightSpot.visible = dark;
+    if (nightSpot) {
+      nightSpot.visible = dark;
+      // The spot transform and cached depth texture must belong to the same frame.
+      if (dark && lampPosition) {
+        nightSpot.position.copy(lampPosition);
+        nightSpot.target.position.copy(lampPosition);
+        nightSpot.target.position.y -= 8;
+        nightSpot.target.updateMatrixWorld();
+        nightSpot.updateMatrixWorld();
+      }
+    }
     gl.shadowMap.needsUpdate = true;
     return true;
   }

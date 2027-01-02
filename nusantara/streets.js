@@ -385,17 +385,19 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
         .replace(
           "#include <map_fragment>",
           `
- vec3 m=texture2D(map,vMapUv,-.6).rgb;
+ vec3 m=texture2D(map,vMapUv).rgb;
  vec3 lawn=texture2D(grassTex,field/5.).rgb*vec3(1.15,1.36,.83)*(1.+m.g);
  // Crop rows and raised earth edges use the same projected coordinates across streams.
  vec2 row=mat2(.96,-.28,.28,.96)*field;
- float margin=step(.94,fract(row.x/21.0))+step(.93,fract(row.y/12.));
- float crops=.8+.2*sin(row.x*7.);
+ float mx=fract(row.x/21.0),my=fract(row.y/12.);
+ float margin=smoothstep(.94-max(.005,fwidth(row.x/21.0)),.94,mx)+smoothstep(.93-max(.005,fwidth(row.y/12.)),.93,my);
+ float crops=.8+.2*sin(row.x*7.)*(1.-smoothstep(.3,2.8,fwidth(row.x*7.)));
  lawn=mix(lawn,mix(lawn*vec3(1.16,1.42,.68)*crops,lawn*vec3(.82,.71,.55),min(1.,margin)),(1.-smoothstep(.002,.012,abs(m.g-.255)))*(1.-m.r));
  float riceMask=(1.-smoothstep(.006,.026,abs(m.g-.459)))*(1.-m.r);
  vec2 bed=abs(fract((row+.5)/vec2(21.,12.))-.5);
  float edge=smoothstep(.455,.49,max(bed.x,bed.y));
- float tufts=.5+.5*cos(14.*row.x+sin(row.y*1.1)*.68);
+ float phase=14.*row.x+sin(row.y*1.1)*.68;
+ float tufts=.5+.5*cos(phase)*(1.-smoothstep(.35,2.9,fwidth(phase)));
  float tint=.5+.5*sin(floor(row.x/21.)*3.+floor(row.y/12.)*12.);
  vec3 mud=mix(vec3(.135,.21,.138),vec3(.38,.42,.32),tufts);
  vec3 rice=mix(mud,mix(vec3(.23,.36,.047),vec3(.43,.44,.061),tint),.52+.35*tufts)+.19*lawn;
@@ -412,7 +414,8 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
  vec3 roadBed=mix(tarmac,gravel,smoothstep(.08,.18,m.g));
  roadBed=mix(roadBed,concrete,smoothstep(.26,.4,m.g));
  vec3 surface=mix(lawn,mix(roadBed,pavement,smoothstep(.65,.92,m.g)),m.r);
- float ripples=sin(field.y*24.+rough*120.+field.x*3.)*.024;
+ float ripplePhase=field.y*24.+rough*120.+field.x*3.;
+ float ripples=sin(ripplePhase)*.024*(1.-smoothstep(.3,2.8,fwidth(ripplePhase)));
  vec3 water=vec3(.04,.126,.132)+vec3(.49,.54,.58)*(rough*.43+ripples+pow(clamp(tarmac.r*2.8,0.,1.),3.)*.38);
  surface=mix(surface,mix(water,vec3(.61,.59,.51),m.r),smoothstep(.13,.79,m.b));
  // Scuffed paint follows the underlying aggregate, with ochre centre lines on numbered roads.
@@ -431,7 +434,8 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
  outgoingLight+=vec3(.48,.62,.77)*(1.-band)*(1.-edge)*riceMask*.17*tufts;
  float streak=.3+.7*smoothstep(.05,.28,tarmac.r);
  outgoingLight+=terrainWet*lightMask.g*lightMask.g*vec3(.48,.226,.075)*streak;
- float shimmer=sin(field.y*25.+field.x*19.)*.012+.016;
+ float shimmerPhase=field.y*25.+field.x*19.;
+ float shimmer=sin(shimmerPhase)*.012*(1.-smoothstep(.3,2.8,fwidth(shimmerPhase)))+.016;
  outgoingLight+=terrainWet*m.r*(1.-m.g)*vec3(.56,.9,1.4)*(shimmer+tarmac.r*.24);
  #include <opaque_fragment>`,
         );

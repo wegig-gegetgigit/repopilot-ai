@@ -39,3 +39,10 @@ test("nearest light selection matches a stable distance sort without mutating in
   assert.deepEqual(lamps, before);
   assert.equal(nearestLamp([], p), undefined);
 });
+
+test("nearest lamp retains the previous lamp near the boundary", () => {
+  const a={x:0,y:5,z:0}, b={x:10,y:5,z:0}, lamps=[a,b];
+  assert.equal(nearestLamp(lamps,{x:5.2,y:0,z:0},a),a);
+  assert.equal(nearestLamp(lamps,{x:9,y:0,z:0},a),b);
+  assert.equal(nearestLamp([b],{x:0,y:0,z:0},a),b);
+});

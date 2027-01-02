@@ -111,3 +111,26 @@ test("maps refresh for moving actors without travel and on force; day/night/inse
   assert.equal(sun.shadow.mapSize.x, 512);
   assert.ok(sun.shadow.camera.right >= 115);
 });
+
+test("near-equal actor ranks do not flap at the shadow budget boundary", () => {
+  const a = new T.Group(), b = new T.Group();
+  a.position.x = 10; b.position.x = 9.5;
+  const budget = { actorRadius: 12, actors: 1 };
+  assert.deepEqual(selectShadowActors([a,b], {x:0,z:0}, budget, o=>o===a), [a]);
+  b.position.x = 5;
+  assert.deepEqual(selectShadowActors([a,b], {x:0,z:0}, budget, o=>o===a), [b]);
+});
+test("cached spotlight uses the same pose as its depth map", () => {
+  const sun = new T.DirectionalLight(), spot = new T.SpotLight();
+  const mapper = createShadowMapper({ shadowMap: {} }, sun, spot);
+  mapper.configure("low");
+  const p = new T.Vector3(0,0,0);
+  const first = new T.Vector3(5,8,5), second = new T.Vector3(7,8,7);
+  assert.ok(mapper.update(0,p,solar,[],true,false,true,first));
+  assert.ok(spot.position.equals(first));
+  assert.equal(mapper.update(10,p,solar,[],false,false,true,second),false);
+  assert.ok(spot.position.equals(first));
+  assert.ok(mapper.update(60,p,solar,[],false,false,true,second));
+  assert.ok(spot.position.equals(second));
+  assert.equal(spot.target.position.y,0);
+});

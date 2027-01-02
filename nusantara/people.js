@@ -1,6 +1,8 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { paint, box, ball, cyl, part, rod, group, bake } from "./kit.js";
+import { bendTube, gaitFoot, solveLeg, groundedHip } from "./character-motion.js";
+import { portraits } from "./character-faces.js";
 const rubber = 0x16191c,
   metal = 0xa9aaa5;
 function sewn(parent, profile, x, z, depth, color, key = "base") {
@@ -10,9 +12,29 @@ function sewn(parent, profile, x, z, depth, color, key = "base") {
   );
   return part(parent, geo, x, 0, z, 1, 1, depth, color, key);
 }
+const faceMaterials=new Map(), portraitLoader=new T.TextureLoader();
+function portraitMaterial(index){
+  if(!faceMaterials.has(index)){
+    const map=portraitLoader.load(portraits[index]);map.colorSpace=T.SRGBColorSpace;
+    map.anisotropy=4;map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
+    const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x15120e,shininess:10});
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.portrait={value:map};
+      shader.vertexShader="attribute float faceWeight; varying vec2 portraitUv; varying float portraitBlend;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\nportraitUv=uv; portraitBlend=faceWeight;");
+      shader.fragmentShader="uniform sampler2D portrait; varying vec2 portraitUv; varying float portraitBlend;\n"+shader.fragmentShader.replace("#include <color_fragment>","#include <color_fragment>\nvec4 portraitTex=texture2D(portrait,portraitUv); diffuseColor.rgb=mix(diffuseColor.rgb,portraitTex.rgb,portraitTex.a*portraitBlend);");
+    };
+    mat.customProgramCacheKey=()=>"lintas-portrait-v1";
+    faceMaterials.set(index,mat);
+  }
+  return faceMaterials.get(index);
+}
 export function person(scene, jacket = 0x9a9e78, variant = 0) {
   const resident = variant >= 20 && variant < 32 ? variant - 20 : -1;
-  const skin = [0xb67950, 0xa7653e, 0xd8996c, 0xb6764f, 0xc58657, 0x905735][
+  const woman = [1,3,5,7,9,11].includes(resident) || variant === 15;
+  if(resident === 6) jacket=0x415c42;
+  if(resident === 8) jacket=0x45596d;
+  if(resident === 3) jacket=0x86596c;
+  const skin = [0xa88068, 0x9b7057, 0xc4997e, 0xab7b62, 0xb88b72, 0x946952][
       variant % 6
     ],
     pants = [
@@ -22,20 +44,20 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
   const body = group(scene),
     torso = group(body, 0, 0.91, 0);
   const coat = group(torso);
-  sewn(
+  const jacketMesh=sewn(
     coat,
     [
-      [0.02, -0.11],
-      [0.205, -0.1],
-      [0.215, -0.04],
+      [0.170, -0.054],
+      [0.198, -0.047],
+      [0.199, -0.04],
       [0.196, 0.015],
       [0.206, 0.043],
       [0.187, 0.068],
       [0.198, 0.093],
       [0.182, 0.12],
       [0.205, 0.32],
-      [0.24, 0.47],
-      [0.22, 0.535],
+      [woman ? 0.199 : 0.223, 0.46],
+      [woman ? 0.165 : 0.185, 0.535],
       [0.1, 0.59],
       [0.092, 0.64],
       [0, 0.64],
@@ -46,96 +68,85 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
     jacket,
     "cloth",
   );
-  cyl(coat, 0, 0.605, 0, 0.16, 0.18, 0.16, skin, "skin");
+  cyl(coat, 0, 0.605, 0, 0.115, 0.15, 0.125, skin, "skin");
+  if(!variant){
+    // Recolor front-facing vertices of the SAME shirt surface into the
+    // visible cream tee, avoiding layered coplanar insert flicker.
+    const p=jacketMesh.geometry.attributes.position,c=jacketMesh.geometry.attributes.color;
+    const tee=new T.Color(0xd6c9b6).multiplyScalar(1.37);
+    for(let i=0;i<p.count;i++){
+      const y=p.getY(i),x=p.getX(i),z=p.getZ(i);
+      if(z<0&&Math.abs(x)<(.023+.064*T.MathUtils.smoothstep(y,.15,.57))){
+        const a=T.MathUtils.smoothstep(y,-.03,.04)*(1-T.MathUtils.smoothstep(y,.58,.62));
+        c.setXYZ(i,T.MathUtils.lerp(c.getX(i),tee.r,a),T.MathUtils.lerp(c.getY(i),tee.g,a),T.MathUtils.lerp(c.getZ(i),tee.b,a));
+      }
+    }c.needsUpdate=true;
+  }
+  // Rounded pelvis under the shirt fills the hip-to-thigh transition.
+  sewn(body,[[.001,.791],[.112,.819],[.157,.86],[.147,.901],[.001,.925]],0,0,.53,pants,"cloth");
   const neck = group(torso, 0, 0.61, 0);
   const head = group(neck, 0, -0.61, 0);
-  sewn(
-    head,
-    [
-      [0.02, 0.603],
-      [0.071, 0.618],
-      [0.09, 0.66],
-      [0.108, 0.714],
-      [0.107, 0.784],
-      [0.096, 0.834],
-      [0.045, 0.868],
-      [0, 0.876],
-    ],
-    0,
-    -0.022,
-    1.13,
-    skin,
-    "skin",
-  );
-  sewn(
-    head,
-    [
-      [0.045, 0.685],
-      [0.093, 0.726],
-      [0.116, 0.785],
-      [0.119, 0.831],
-      [0.098, 0.866],
-      [0.05, 0.896],
-      [0, 0.9],
-    ],
-    0,
-    0.025,
-    1.07,
-    hair,
-    "hair",
-  );
-  if (!variant) {
-    // Tapered nape and swept, overlapping locks break up the straight hairline.
-    ball(head, 0, 0.766, 0.074, 0.216, 0.209, 0.155, hair, "hair");
-    for (let j = -7; j <= 7; j++) {
-      const f = j / 7;
-      ball(
-        head,
-        f * 0.104,
-        0.77 + 0.036 * Math.abs(f),
-        0.134 - 0.064 * f * f,
-        0.033,
-        0.151 - 0.043 * Math.abs(f),
-        0.036,
-        j % 3 ? hair : 0x30251d,
-        "hair",
-        -0.13,
-        0.18,
-        0.16,
-      );
+  // Sculpted head: subtle nose bridge, cheekbones, chin and eye sockets in
+  // the surface itself rather than a stack of spheres.
+  const faceProfile=[
+    [0.001,.604],[.042,.612],[.066,.628],[.083,.652],[.096,.688],
+    [.102,.723],[.106,.759],[.104,.789],[.099,.818],[.083,.845],
+    [.045,.869],[.001,.878]
+  ].map(([r,y])=>new T.Vector2(r,y));
+  const faceGeo=new T.LatheGeometry(new T.SplineCurve(faceProfile).getPoints(44).map(p=>new T.Vector2(Math.max(.0005,p.x),p.y)),40);
+  const facePos=faceGeo.attributes.position,faceUV=faceGeo.attributes.uv,faceWeight=new Float32Array(facePos.count);
+  const portraitIndex=!variant?0:resident===8?4:resident===3||resident===1||resident===7||resident===9?3:resident===6?2:woman?1:resident===4?5:2+(variant%2)*3;
+  for(let i=0;i<facePos.count;i++){
+    const x=facePos.getX(i),y=facePos.getY(i),z=facePos.getZ(i);
+    const front=Math.max(0,-z/(Math.hypot(x,z)||1));
+    const g=(v,c,w)=>Math.exp(-(((v-c)/w)**2));
+    const nose=.025*g(x,0,.025)*g(y,.722,.036);
+    const cheeks=.011*g(Math.abs(x),.065,.032)*g(y,.706,.028);
+    const socket=.009*g(Math.abs(x),.044,.024)*g(y,.76,.017);
+    const jaw=.007*g(x,0,.07)*g(y,.646,.026);
+    facePos.setXYZ(i,x*(woman?.94:1),y,z*1.11-.016-front*(nose+cheeks+socket*-1+jaw));
+    faceUV.setXY(i,.5-x/.224,(y-.604)/.274);
+    faceWeight[i]=T.MathUtils.smoothstep(front,.25,.83);
+  }
+  faceGeo.computeVertexNormals();
+  faceGeo.setAttribute("faceWeight",new T.BufferAttribute(faceWeight,1));
+  const face=part(head,faceGeo,0,0,0,1,1,1,skin,"skin");
+  face.material=portraitMaterial(portraitIndex);
+  faceGeo.dispose();
+  // Hair cap follows the skull and tapers at the temples. Overlapping
+  // sculpted locks give a coherent silhouette rather than floating beads.
+  const capGeo=new T.SphereGeometry(1,32,18,0,Math.PI*2,0,Math.PI*.69);
+  const cp=capGeo.attributes.position;
+  for(let i=0;i<cp.count;i++){
+    const x=cp.getX(i),y=cp.getY(i),z=cp.getZ(i);
+    const f=Math.max(0,-z/(Math.hypot(x,z)||1));
+    const q=(y+.562)/1.562;
+    const line=.724+.081*Math.pow(f,1.4)+.009*Math.sin(5*Math.atan2(x,z)+variant);
+    const wave=1+.025*Math.cos(14*Math.atan2(x,z)+5*y);
+    cp.setXYZ(i,x*.115*wave,line+q*(.901-line),z*.12*wave+.010);
+  }
+  capGeo.computeVertexNormals();part(head,capGeo,0,0,0,1,1,1,hair,"hair");capGeo.dispose();
+  if(!variant||resident===6){
+    for(let i=0;i<7;i++){
+      const u=(i-3)/3;
+      ball(head,u*.071,.863-.015*Math.abs(u),-.050+.028*Math.abs(u),.038,.077,.128,hair,"hair",-.3,-.2,u*.35);
     }
   }
-  for (let i = 0; i < 22; i++) {
-    const phi = i * 2.4;
-    ball(
-      head,
-      0.079 * Math.cos(phi),
-      0.84 + 0.015 * Math.sin(i * 3),
-      0.074 * Math.sin(phi) + 0.015,
-      0.094,
-      0.093,
-      0.114,
-      hair,
-      "hair",
-    );
+  for(const side of [-1,1]){
+    ball(head,side*.102,.728,.004,.029,.058,.040,skin,"skin",0,side*.14);
+    ball(head,side*.103,.729,-.012,.009,.029,.016,0x985d48,"skin");
+    // The portrait supplies understated eyes, lids, brow and lips.
   }
-  ball(head, 0, 0.666, -0.122, 0.059, 0.008, 0.009, 0x794135);
-  for (const s of [-1, 1]) {
-    ball(head, s * 0.112, 0.73, -0.01, 0.029, 0.072, 0.048, skin, "skin");
-    ball(head, s * 0.043, 0.777, -0.126, 0.054, 0.012, 0.01, 0x33281e);
-    ball(head, s * 0.045, 0.76, -0.126, 0.035, 0.012, 0.01, 0x241c19);
-  }
-  ball(head, 0, 0.72, -0.133, 0.04, 0.052, 0.037, skin, "skin");
-  cyl(head, 0, 0.586, 0, 0.237, 0.065, 0.226, 0x474838);
+  cyl(head,0,.586,0,.155,.043,.16,0x484b3c);
   // Individual silhouettes and accessories distinguish passers-by.
   if (variant) {
     body.scale.set(
-      1 + ((variant % 3) - 1) * 0.07,
-      0.93 + 0.035 * (variant % 5),
+      (woman?.90:1) + ((variant % 3) - 1) * 0.045,
+      (woman?.91:.97) + 0.025 * (variant % 5),
       1,
     );
     const scarf =
-      resident === 1 ||
+      resident === 1 || resident === 3 ||
       resident === 7 ||
       resident === 9 ||
       variant === 11 ||
@@ -144,7 +155,7 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
     const longHair = resident === 3 || resident === 5 || resident === 11;
     if (scarf) {
       const cloth =
-        resident === 1 ? 0x956052 : resident === 7 ? 0x344457 : 0xd2bc99;
+        resident === 1 ? 0x956052 : resident === 3 ? 0x805365 : resident === 7 ? 0x344457 : 0xd2bc99;
       ball(head, 0, 0.796, 0.047, 0.306, 0.312, 0.287, cloth);
       for (const s of [-1, 1])
         ball(
@@ -253,7 +264,7 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
         Math.PI / 2,
       );
     } else if (resident === 3 || (variant >= 10 && variant <= 19)) {
-      box(coat, 0, 0.188, -0.128, 0.318, 0.503, 0.036, 0x453c34);
+      panel(coat, 0, .188, -.128, .318, .49, .042, .026, 0x453c34);
       box(coat, 0, 0.134, -0.151, 0.235, 0.119, 0.015, 0x6d5844);
       for (const s of [-1, 1])
         rod(
@@ -265,7 +276,7 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
         );
     } else if (resident === 4) {
       cyl(head, 0, 0.887, 0.003, 0.24, 0.099, 0.263, 0x1e2123);
-      ball(head, 0, 0.687, -0.129, 0.099, 0.021, 0.017, hair);
+
     } else if (
       resident === 6 ||
       resident === 11 ||
@@ -369,11 +380,11 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
         0x404834,
       );
     }
-    rod(coat, [0, 0.554, -0.128], [0, -0.08, -0.131], 0.018, 0x303123);
+    for(const side of [-1,1])rod(coat,[side*.033,.16,-.133],[side*.064,.55,-.128],.012,0x454b36);
     for (let i = 0; i < 6; i++)
       ball(
         coat,
-        0.014,
+        0.058,
         0.12 + i * 0.071,
         -0.141,
         0.014,
@@ -469,86 +480,65 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
   }
   bake(helmet);
   const legs = [];
+  // One deformed surface per sleeve and trouser leg. No visible block
+  // hinges at elbow or knee; retain pivot hierarchy for riding and silhouette.
+  function flexible(parent,rings,color,key="cloth",segments=14){
+    const tube=bendTube(rings,segments);
+    const mesh=part(parent,tube.geo,0,0,0,1,1,1,color,key);
+    tube.geo.dispose();
+    mesh.frustumCulled=false;
+    return (angle)=>tube.update(angle,mesh.geometry);
+  }
   for (const s of [-1, 1]) {
-    const arm = group(torso, s * 0.226, 0.482, 0),
-      fore = group(arm, 0, -0.302, 0);
-    const sleeve = group(arm);
-    sewn(
-      sleeve,
-      [
-        [0, -0.33],
-        [0.071, -0.321],
-        [0.082, -0.291],
-        [0.075, -0.265],
-        [0.079, -0.245],
-        [0.087, -0.07],
-        [0.087, 0],
-        [0.052, 0.052],
-        [0, 0.067],
-      ],
-      0,
-      0,
-      1,
-      jacket,
-      "cloth",
-    );
-    bake(sleeve);
-    cyl(fore, 0, -0.04, 0, 0.156, 0.12, 0.16, jacket, "cloth");
-    cyl(fore, 0, -0.095, 0, 0.164, 0.058, 0.17, 0x424637);
-    sewn(
-      fore,
-      [
-        [0.038, -0.286],
-        [0.059, -0.13],
-        [0.055, -0.08],
-      ],
-      0,
-      0,
-      1,
-      skin,
-    );
-    ball(fore, 0, -0.318, -0.012, 0.082, 0.14, 0.095, skin);
-    bake(fore);
-    const leg = group(body, s * 0.106, 0.895, 0),
-      shin = group(leg, 0, -0.416, 0);
-    sewn(
-      leg,
-      [
-        [0.072, -0.45],
-        [0.091, -0.391],
-        [0.103, -0.185],
-        [0.112, -0.06],
-        [0.104, 0.041],
-        [0, 0.06],
-      ],
-      0,
-      0,
-      1.05,
-      pants,
-      "cloth",
-    );
-    sewn(
-      shin,
-      [
-        [0.066, -0.392],
-        [0.062, -0.323],
-        [0.079, -0.139],
-        [0.086, 0],
-        [0.062, 0.056],
-      ],
-      0,
-      0,
-      1.07,
-      pants,
-      "cloth",
-    );
-    const shoe = group(shin, 0, -0.4, 0);
-    ball(shoe, 0, 0, -0.058, 0.155, 0.138, 0.284, 0x362f28);
-    ball(shoe, 0, -0.048, -0.06, 0.159, 0.061, 0.292, 0xc1b49c);
-    shin.remove(shoe);
-    bake(shin);
-    shin.add(bake(shoe));
-    legs.push({ arm, fore, leg, shin, shoe, s });
+    const arm = group(torso, s*(woman?.190:.208), .482, 0),
+      fore = group(arm, 0, -.302, 0);
+    const sleeve=flexible(arm,[
+      [.061,.002,.002,-.302,0],[.041,.052,.051,-.302,0],
+      [.005,.076,.078,-.302,0],[-.055,.079,.078,-.302,0,0,.025],
+      [-.123,.071,.071,-.302,0,0,.025],[-.200,.067,.065,-.302,0,0,.032],
+      [-.255,.065,.064,-.302,.05,0,.040],[-.283,.065,.063,-.302,.22,0,.055],
+      [-.306,.067,.062,-.302,.50,0,.07],[-.327,.066,.061,-.302,.80,0,.05],
+      [-.353,.063,.059,-.302,1,0,.04],[-.388,.060,.057,-.302,1,0,.03],
+      [-.410,.058,.054,-.302,1,0,.02],[-.411,.056,.052,-.302,1]
+    ],jacket);
+    const skinFore=flexible(arm,[
+      [-.407,.054,.051,-.302,1],[-.442,.051,.048,-.302,1],
+      [-.485,.045,.043,-.302,1],[-.533,.037,.034,-.302,1],
+      [-.568,.032,.030,-.302,1],[-.585,.030,.027,-.302,1]
+    ],skin,"skin",12);
+    // Palm, thumb and four fingers form a relaxed natural hand, not a fist-block.
+    const hand=group(fore,0,-.286,0);
+    ball(hand,0,-.041,-.003,.066,.093,.043,skin,"skin");
+    for(let f=0;f<4;f++){
+      const xx=(f-1.5)*.015;
+      ball(hand,xx,-.083+(f===0||f===3?.008:0),-.007,.013,.061-(f===3?.012:0),.017,skin,"skin",-.12);
+    }
+    ball(hand,-s*.033,-.038,-.013,.025,.052,.025,skin,"skin",.12,0,-s*.42);
+    bake(hand);
+    const leg = group(body, s * .106, .87, 0),
+      shin = group(leg, 0, -.416, 0);
+    const trouser=flexible(leg,[
+      [.060,.025,.029,-.416,0],[.037,.105,.105,-.416,0],
+      [-.025,.111,.101,-.416,0,0,.025],[-.100,.106,.096,-.416,0,0,.028],
+      [-.195,.096,.090,-.416,0,0,.020],[-.29,.084,.084,-.416,0,0,.025],
+      [-.365,.078,.077,-.416,.06,0,.04],[-.395,.080,.078,-.416,.25,0,.055],
+      [-.416,.080,.076,-.416,.50,0,.068],[-.438,.077,.074,-.416,.76,0,.06],
+      [-.467,.076,.073,-.416,1,0,.035],[-.545,.075,.070,-.416,1,0,.025],
+      [-.63,.065,.060,-.416,1,0,.025],[-.724,.061,.056,-.416,1,0,.035],
+      [-.786,.060,.052,-.416,1,0,.04],[-.813,.056,.050,-.416,1,0,.03]
+    ],pants);
+    const shoe=group(shin,0,-.4,0);
+    const farmer=resident===8, sandal=farmer||resident===3||resident===4;
+    ball(shoe,0,-.008,-.065,.148,.111,.284,sandal?skin:0x6d6a61,sandal?"skin":"cloth");
+    panel(shoe,0,-.047,-.058,.153,.048,.287,.022,sandal?0x40372b:0xc8c0ad);
+    if(sandal){
+      for(const z of [-.12,-.027])panel(shoe,0,.025,z,.145,.025,.046,.012,0x5c4734);
+    }else{
+      for(let j=0;j<4;j++)rod(shoe,[-.035,.045-j*.004,-.056-j*.025],[.035,.045-j*.004,-.056-j*.025],.007,0xc6bcab);
+      ball(shoe,0,.012,-.155,.14,.065,.091,0xc1b9ac,"cloth");
+    }
+    bake(shoe);
+    legs.push({arm,fore,leg,shin,shoe,s,sleeve,skinFore,trouser,hand});
   }
   function pose(
     t = 0,
@@ -573,14 +563,14 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
     neck.rotation.z = 0.038 * Math.sin(age * 1.4 + variant);
 
     const run = T.MathUtils.smoothstep(move, 0.64, 1);
-    const rise =
-      0.024 * Math.cos(2 * t) * move + 0.025 * run * Math.sin(2 * t - 0.6);
+    const rise = .014 * Math.cos(2*t) * move - .018*run;
+    const hipY=groundedHip(t,move,run,.887-.025*move+rise);
     torso.rotation.x = ride ? -0.17 : -0.072 * move - 0.18 * run;
     const breathe = Math.sin(age * 2.5) * (1 - move);
     torso.rotation.y = 0.125 * Math.sin(t) * move + 0.021 * breathe;
     torso.rotation.x += 0.012 * breathe;
     torso.position.x = ride ? 0 : Math.cos(t) * 0.024 * move;
-    torso.position.y = ride ? 0.875 : 0.915 + rise;
+    torso.position.y = ride ? 0.875 : hipY+.025;
     torso.rotation.z = hit * side * (ride ? 0.19 : 0.38);
     torso.rotation.x += hit * (ride ? -0.32 : 0.53);
     torso.position.y -= hit * (ride ? 0.04 : 0.18);
@@ -599,23 +589,19 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
       neck.rotation.y -= punch * weight * 0.45;
       torso.position.y -= 0.063 * weight;
     }
-    for (const { arm, fore, leg, shin, shoe, s } of legs) {
+    for (const { arm, fore, leg, shin, shoe, s, sleeve, skinFore, trouser, hand } of legs) {
       const a = (Math.sin(t) + 0.08 * Math.sin(2 * t + 0.35)) * s * move;
-      leg.position.y = ride ? 0.84 : 0.895 + rise;
-      leg.position.x = s * (ride ? 0.168 : 0.106);
-      leg.rotation.x = ride ? 1.43 : 0.16 * move + (0.63 + 0.13 * run) * a;
-      shin.rotation.x = ride
-        ? -1.36
-        : -0.05 -
-          (0.95 + 0.34 * run) * Math.max(0, Math.cos(t - 0.32) * s) * move;
-      shoe.rotation.x = ride
-        ? 0.12
-        : -(leg.rotation.x + shin.rotation.x) * 0.78 -
-          0.38 * Math.max(0, Math.cos(t + 0.55) * s) * move;
+      leg.position.y = ride ? .84 : hipY;
+      leg.position.x = s * (ride ? .168 : .106);
+      let step=gaitFoot(t,s,move,run);
+      const planted=solveLeg(.079+step.lift-leg.position.y,step.z);
+      leg.rotation.x=ride?1.43:planted.hip;
+      shin.rotation.x=ride?-1.36:planted.knee;
+      shoe.rotation.x=ride?.12:-(leg.rotation.x+shin.rotation.x)+step.roll;
       leg.rotation.y = ride ? 0 : s * 0.07 - 0.085 * Math.sin(t) * move;
       arm.rotation.x = ride
         ? 0.75
-        : -0.14 - 0.09 * run - (0.57 + 0.25 * run) * a;
+        : -.035-.08*run+step.z*(1.12+.55*run);
       arm.rotation.z =
         s *
         (0.093 +
@@ -625,10 +611,10 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
       arm.rotation.x += s * sway * 0.093;
       fore.rotation.x = ride
         ? 1.1
-        : 0.38 +
-          0.46 * move +
-          0.36 * run +
-          0.16 * a +
+        : .14 +
+          .38 * move +
+          .45 * run +
+          .12 * a +
           0.057 * Math.sin(age * 1.84 + s) +
           settle * (0.11 + s * sway * 0.095);
       if (!ride)
@@ -673,6 +659,10 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
         shin.rotation.x -= hit * 1.03;
         leg.position.y -= hit * 0.16;
       }
+      // After pose overrides, the continuous cloth responds to the actual
+      // joint angle (including riding, waving and reactions).
+      sleeve(fore.rotation.x); skinFore(fore.rotation.x); trouser(shin.rotation.x);
+      hand.rotation.x=ride?.05:.10*Math.sin(t+s)*move;
     }
   }
   pose();

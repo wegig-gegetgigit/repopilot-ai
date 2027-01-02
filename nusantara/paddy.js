@@ -1,6 +1,7 @@
 import * as T from "three";
 import rice from "./rice.json";
 import { paint } from "./kit.js";
+import { applyProceduralSurface } from "./procedural-texture.js";
 import { riceBudgets, addProceduralRice } from "./procedural-geometry.js";
 
 export const riceField = (id) => Object.hasOwn(rice, id);
@@ -51,6 +52,7 @@ function plants() {
    transformed.x+=uv.y*uv.y*(.04*sin(windTime*2.8+position.x*.63+position.z*.08)+.024*sin(position.z*2.1+windTime*4.));`,
       );
   };
+  applyProceduralSurface(leaf,"rice");
   return leaf;
 }
 // Only seed inside mapped rice polygons. Road and water lines cut gaps in the planting mask.
@@ -82,11 +84,11 @@ export function paddy(map, root, x, z, r, low, Batch) {
     banks = new Batch();
   const soil = new T.Color(0x807136);
   const rice3D = [],
-    riceBudget = map.eco
+    riceBudget = riceBudgets[map.visualProfile] || (map.eco
       ? riceBudgets.eco
       : low
         ? riceBudgets.low
-        : riceBudgets.high;
+        : riceBudgets.high);
   function sample(u, v) {
     const i =
       4 * (Math.floor((u - x + r) * 2) + w * Math.floor((v - z + r) * 2));
@@ -195,11 +197,11 @@ export function paddy(map, root, x, z, r, low, Batch) {
   addProceduralRice(root, rice3D.slice(0, riceBudget.cap), breeze);
   banks.finish(
     root,
-    new T.MeshLambertMaterial({
+    applyProceduralSurface(new T.MeshLambertMaterial({
       vertexColors: true,
       side: T.DoubleSide,
       userData: { local: true },
-    }),
+    }),"soil"),
   );
   if (stems.p.length) {
     stems.finish(root, plants());

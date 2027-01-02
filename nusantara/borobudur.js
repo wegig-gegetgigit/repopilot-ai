@@ -1,5 +1,6 @@
 // Local dimensions in metres. A playable interpretation, not a survey model.
 import * as T from "three";
+import { applyProceduralSurface } from "./procedural-texture.js";
 export const BX = -1534,
   BZ = 14474,
   BASE = 268.5;
@@ -184,6 +185,7 @@ function masonry() {
      vMapUv=uv*vec2(abs(normal.x)>.5?dims.z:dims.x,abs(normal.y)>.5?dims.z:dims.y)/3.4;`,
         );
       };
+    applyProceduralSurface(mat, "stone");
     materials[kind] = mat;
   }
   return materials;

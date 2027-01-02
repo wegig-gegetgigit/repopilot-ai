@@ -1,7 +1,9 @@
 import * as T from "three";
+import { applyProceduralSurface } from "./procedural-texture.js";
 import {
   addProceduralTrees,
   addProceduralRice,
+  addProceduralGrass, grassBudgets, seedAt,
   budgets,
 } from "./procedural-geometry.js";
 import { breeze } from "./paddy.js";
@@ -18,14 +20,9 @@ export const slope = (z) => Math.atan((bend(z + 0.1) - bend(z - 0.1)) * 5);
 export const pavement = (x, z) =>
   Math.abs(x) > 4 && Math.abs(x) < 9.4 && (z > -50 || z < -210) ? 0.115 : 0;
 export function buildWorld(scene, profile = "low") {
-  const visualBudget =
-    profile === "eco"
-      ? budgets.eco
-      : profile === "high"
-        ? budgets.high
-        : budgets.low;
+  const visualBudget = budgets[profile] || budgets.low;
   const vegetation = new WeakMap(),
-    paddies = new WeakMap();
+    paddies = new WeakMap(), grasses = new WeakMap();
   const walls = [],
     chunks = [],
     nightFx = group(scene),
@@ -41,6 +38,7 @@ export function buildWorld(scene, profile = "low") {
     }
     addProceduralTrees(o, vegetation.get(o) || [], visualBudget, true);
     addProceduralRice(o, paddies.get(o) || [], breeze);
+    addProceduralGrass(o,(grasses.get(o)||[]).slice(0,(grassBudgets[profile]||grassBudgets.low).cap),breeze);
     chunks.push({ o, start, end });
   }
   function tree(p, x, z, k = 1) {
@@ -372,17 +370,24 @@ export function buildWorld(scene, profile = "low") {
             if (!paddies.has(p)) paddies.set(p, []);
             const plants = paddies.get(p);
             // Four clumps on each of the two nearest plots per side; farther rows retain their ground geometry.
-            if (j < 2)
+            if (j < (profile==="high"?4:profile==="balanced"?3:2))
               for (let row = 0; row < 4; row++) {
                 const xx = x + s * (row * 2.3 - 3.4);
-                plants.push({
-                  x: xx + bend(z),
-                  z,
+                for(const off of [-1.15,0,1.15]) plants.push({
+                  x: xx + bend(z+off),
+                  z:z+off,
                   y: y + 0.15,
-                  h: 0.8,
+                  h: 0.71+.16*seedAt(xx,z+off,91),
                   color: 0x9eae42,
                 });
               }
+            if(j>=2){
+              if(!grasses.has(p))grasses.set(p,[]);
+              for(let t=0;t<6;t++){
+                const zz=z-1.7+t*.53, xx=x+s*(4.2+.3*seedAt(x,zz,31));
+                grasses.get(p).push({x:xx+bend(zz),z:zz,y:y+.025,color:0x839548});
+              }
+            }
             for (let row = 0; row < 4; row++)
               box(
                 p,
@@ -500,7 +505,7 @@ export function buildWorld(scene, profile = "low") {
     g.computeVertexNormals();
     const mesh = new T.Mesh(
       g,
-      new T.MeshLambertMaterial({ color: 0x253a40, flatShading: true }),
+      applyProceduralSurface(new T.MeshLambertMaterial({ color: 0x253a40, flatShading: true }),"grass"),
     );
     mesh.position.set(x, h * 0.5 - 12, z);
     scene.add(mesh);

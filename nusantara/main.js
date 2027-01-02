@@ -797,7 +797,7 @@ async function teleport(a, b, name, osm, mapJump = false) {
       v = b;
     }
     if (name === "Plaza Muntilan" || name === "Artos Mall") tilt = 0.28;
-    world.draw(region, u, v, low, eco);
+    world.draw(region, u, v, low, eco, profile);
     world.resetCrowd?.();
     impact.reset();
     setPanorama(visit);
@@ -853,7 +853,7 @@ async function stream() {
   try {
     const region = await mapDB.load(a, b);
     if (token !== generation) return;
-    world.draw(region, a, b, low, eco);
+    world.draw(region, a, b, low, eco, profile);
     lastShadow = Infinity;
   } catch (e) {
     console.error(e);

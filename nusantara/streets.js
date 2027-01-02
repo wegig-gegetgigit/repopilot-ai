@@ -1,13 +1,15 @@
+import { surfaceTexture } from "./procedural-texture.js";
 import { landscape } from "./relief.js";
 import {
   budgets,
   selectNear,
   addProceduralTrees,
+  addProceduralGrass, grassBudgets, seedAt,
 } from "./procedural-geometry.js";
 import { gateId, landmarks } from "./lintasan.js";
 import { shops as storefronts, shrineId } from "./downtown.js";
 import { waterTower, shopFront, liong, promenade } from "./pusat.js";
-import { riceField, paddy } from "./paddy.js";
+import { riceField, paddy, breeze } from "./paddy.js";
 import { car } from "./cars.js";
 import { bazaar } from "./bazaar.js";
 import { traffic } from "./traffic.js";
@@ -370,6 +372,10 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
   mat.onBeforeCompile = (s) => {
     s.uniforms.shadeTex = { value: shade };
     s.uniforms.terrainWet = wet;
+    s.uniforms.pRoad = { value: surfaceTexture("road").albedo };
+    s.uniforms.pGrass = { value: surfaceTexture("grass").albedo };
+    s.uniforms.pTile = { value: surfaceTexture("tile").albedo };
+    s.uniforms.pWater = { value: surfaceTexture("water").albedo };
     s.uniforms.origin = { value: new T.Vector2(x, z) };
     for (const k of ["road", "grass", "tile"])
       s.uniforms[k + "Tex"] = { value: material(k).map };
@@ -380,7 +386,7 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
         "#include <begin_vertex>\nfield=position.xz+origin;",
       );
     s.fragmentShader =
-      "varying vec2 field;uniform sampler2D roadTex,grassTex,tileTex,shadeTex;uniform float terrainWet;\n" +
+      "varying vec2 field;uniform sampler2D roadTex,grassTex,tileTex,shadeTex,pRoad,pGrass,pTile,pWater;uniform float terrainWet;\n" +
       s.fragmentShader
         .replace(
           "#include <map_fragment>",
@@ -422,7 +428,9 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
  float marking=smoothstep(.65,.99,m.g)*smoothstep(.49,.67,m.b)*m.r;
  surface=mix(surface,mix(vec3(.95,.55,.075),vec3(.83,.81,.72),smoothstep(.72,.94,m.b))*(.58+.42*smoothstep(.015,.175,aggregate.r)),marking);
 
- diffuseColor.rgb=surface*mix(vec3(1.),vec3(.24,.29,.37),lightMask.r*(1.-terrainWet*.58));
+ float pDetail=mix(texture2D(pGrass,field*.65).r,mix(texture2D(pRoad,field*.45).r,texture2D(pTile,field*.85).r,smoothstep(.65,.92,m.g)),m.r);
+ pDetail=mix(pDetail,texture2D(pWater,field*.52).r,smoothstep(.13,.79,m.b));
+ diffuseColor.rgb=surface*mix(vec3(1.),vec3(.24,.29,.37),lightMask.r*(1.-terrainWet*.58))*(1.+(pDetail-.5)*.68);
  `,
         )
         .replace(
@@ -1868,7 +1876,7 @@ function groves(map, root, x, z, r, low) {
         n,
       });
     }
-  const budget = map.eco ? budgets.eco : low ? budgets.low : budgets.high;
+  const budget = budgets[map.visualProfile] || (map.eco ? budgets.eco : low ? budgets.low : budgets.high);
   const near = selectNear(candidates, x, z, budget.radius, budget.grove);
   const chosen = new Set(near);
   addProceduralTrees(root, near, budget, true);
@@ -1917,7 +1925,7 @@ function details(map, root, x, z, low, trees) {
   const range = low ? 62 : 95;
   const geometric = [],
     treeCandidates = [],
-    budget = map.eco ? budgets.eco : low ? budgets.low : budgets.high;
+    budget = budgets[map.visualProfile] || (map.eco ? budgets.eco : low ? budgets.low : budgets.high);
   function tree(a, b, size) {
     map.solids.post(a, b, 0.18 * size);
     trees.push([a, b, size]);
@@ -2641,6 +2649,32 @@ function details(map, root, x, z, low, trees) {
   return lamps;
 }
 
+function greenTufts(map,root,x,z){
+  if(map.site)return;
+  const budget=grassBudgets[map.visualProfile] || grassBudgets[map.eco?"eco":"low"];
+  const green=map.areas.filter(([id,k])=>!riceField(id)&&["grass","grassland","meadow","park","scrub","orchard","forest","wood","farmland"].includes(k));
+  if(!green.length)return;
+  const r=budget.radius, size=r*4, canvas=document.createElement("canvas");
+  canvas.width=canvas.height=size;
+  const c=canvas.getContext("2d",{willReadFrequently:true}), ox=x-r,oz=z-r;
+  c.setTransform(2,0,0,2,-2*ox,-2*oz);
+  for(const [,kind,ring] of green){
+    c.beginPath();for(const [u,v] of ring)c.lineTo(u,v);c.closePath();
+    c.fillStyle=kind==="farmland"?"#a9ff00":"#00ff00";c.fill();
+  }
+  for(const [,kind,ring] of map.areas)if(["water","reservoir","swimming_pool","parking"].includes(kind)){c.beginPath();for(const [u,v] of ring)c.lineTo(u,v);c.closePath();c.fillStyle="#000";c.fill();}
+  for(const l of map.lines)if(l[4]==="road"||l[4]==="water")stroke(c,l,l[5]+1.8,"#000");
+  const data=c.getImageData(0,0,size,size).data, plants=[];
+  for(let j=Math.ceil(oz);j<z+r;j++)for(let i=Math.ceil(ox);i<x+r;i++){
+    const a=i+seedAt(i,j,909)*.85,b=j+seedAt(i,j,910)*.85,d=Math.hypot(a-x,b-z);
+    if(d>r)continue;
+    const u=Math.floor((a-ox)*2),v=Math.floor((b-oz)*2);
+    if(u<0||v<0||u>=size||v>=size||data[4*(u+v*size)+1]<180||map.solids.blocked(a,b,.35))continue;
+    plants.push({x:a,z:b,y:map.height(a,b),d,color:data[4*(u+v*size)]>100?0x849c49:0x688f43});
+  }
+  plants.sort((a,b)=>a.d-b.d||a.x-b.x||a.z-b.z);
+  addProceduralGrass(root,plants.slice(0,budget.cap),breeze);
+}
 function dispose(root) {
   if (!root) return;
   root.removeFromParent();
@@ -2724,8 +2758,9 @@ export function streetWorld(scene) {
     kind: o === bus || cars.includes(o) ? "van" : "bike",
   }));
   traffic(world);
-  world.draw = (map, x, z, low, eco = false) => {
+  world.draw = (map, x, z, low, eco = false, profile = null) => {
     map.eco = eco;
+    map.visualProfile=profile;
     const nearSite = extent(x, z) < 103;
     if (nearSite) {
       x = BX;
@@ -2786,6 +2821,7 @@ export function streetWorld(scene) {
     world.lamps = details(map, root, x, z, low, trees);
     groves(map, root, x, z, r, low);
     paddy(map, root, x, z, r, low, Batch);
+    greenTufts(map,root,x,z);
     const floor = ground(map, x, z, r, low, walls, trees, world.lamps);
     floor.material.userData.local = true;
     root.add(floor);

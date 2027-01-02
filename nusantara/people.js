@@ -6,7 +6,7 @@ const rubber = 0x16191c,
 function sewn(parent, profile, x, z, depth, color, key = "base") {
   const geo = new T.LatheGeometry(
     profile.map(([r, y]) => new T.Vector2(r, y)),
-    14,
+    18,
   );
   return part(parent, geo, x, 0, z, 1, 1, depth, color, key);
 }
@@ -46,7 +46,7 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
     jacket,
     "cloth",
   );
-  cyl(coat, 0, 0.605, 0, 0.16, 0.18, 0.16, skin);
+  cyl(coat, 0, 0.605, 0, 0.16, 0.18, 0.16, skin, "skin");
   const neck = group(torso, 0, 0.61, 0);
   const head = group(neck, 0, -0.61, 0);
   sewn(
@@ -65,6 +65,7 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
     -0.022,
     1.13,
     skin,
+    "skin",
   );
   sewn(
     head,
@@ -81,10 +82,11 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
     0.025,
     1.07,
     hair,
+    "hair",
   );
   if (!variant) {
     // Tapered nape and swept, overlapping locks break up the straight hairline.
-    ball(head, 0, 0.766, 0.074, 0.216, 0.209, 0.155, hair);
+    ball(head, 0, 0.766, 0.074, 0.216, 0.209, 0.155, hair, "hair");
     for (let j = -7; j <= 7; j++) {
       const f = j / 7;
       ball(
@@ -96,7 +98,7 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
         0.151 - 0.043 * Math.abs(f),
         0.036,
         j % 3 ? hair : 0x30251d,
-        "base",
+        "hair",
         -0.13,
         0.18,
         0.16,
@@ -114,15 +116,16 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
       0.093,
       0.114,
       hair,
+      "hair",
     );
   }
   ball(head, 0, 0.666, -0.122, 0.059, 0.008, 0.009, 0x794135);
   for (const s of [-1, 1]) {
-    ball(head, s * 0.112, 0.73, -0.01, 0.029, 0.072, 0.048, skin);
+    ball(head, s * 0.112, 0.73, -0.01, 0.029, 0.072, 0.048, skin, "skin");
     ball(head, s * 0.043, 0.777, -0.126, 0.054, 0.012, 0.01, 0x33281e);
     ball(head, s * 0.045, 0.76, -0.126, 0.035, 0.012, 0.01, 0x241c19);
   }
-  ball(head, 0, 0.72, -0.133, 0.04, 0.052, 0.037, skin);
+  ball(head, 0, 0.72, -0.133, 0.04, 0.052, 0.037, skin, "skin");
   cyl(head, 0, 0.586, 0, 0.237, 0.065, 0.226, 0x474838);
   // Individual silhouettes and accessories distinguish passers-by.
   if (variant) {
@@ -192,7 +195,7 @@ export function person(scene, jacket = 0x9a9e78, variant = 0) {
       box(head, 0, 0.878, -0.138, 0.075, 0.036, 0.013, 0xe7dbc2);
     } else if (longHair || (resident < 0 && variant % 3 === 2)) {
       ball(head, 0, 0.695, 0.106, 0.249, 0.369, 0.174, hair);
-      ball(head, 0, 0.546, 0.159, 0.139, 0.242, 0.114, hair, "base", -0.18);
+      ball(head, 0, 0.546, 0.159, 0.139, 0.242, 0.114, hair, "hair", -0.18);
       cyl(head, 0, 0.628, 0.161, 0.114, 0.028, 0.117, 0xb39267);
     }
     if ([4, 5, 7, 11].includes(resident)) {

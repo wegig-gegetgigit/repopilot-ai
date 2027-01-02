@@ -1,3 +1,5 @@
+import { addPlanarWater } from "./planar-water.js";
+import { createRoadIndex,createRoadHeight,safeRoadside,roadChains,roadProjection } from "./road-surface.js";
 import { surfaceTexture } from "./procedural-texture.js";
 import { landscape } from "./relief.js";
 import {
@@ -143,7 +145,7 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
     for (const p of lamps) spot(p.x, p.z, 7.7, "#00ff00");
   });
   shade.colorSpace = T.NoColorSpace;
-  const pixels = map.eco ? 1024 : low ? 1536 : 3072;
+  const pixels = map.eco ? 1536 : low ? 2048 : 3072;
   const mask = paint(pixels, pixels, (c) => {
     const k = pixels / (r * 2);
     c.setTransform(k, 0, 0, k, pixels / 2 - x * k, pixels / 2 - z * k);
@@ -264,7 +266,8 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
         c.restore();
       }
     }
-    for (const l of roads) {
+    for (const chain of roadChains(roads)) {
+      const l=chain.line;
       const type = l[8];
       const color = /concrete|cement/.test(type)
         ? "#ff7600"
@@ -273,7 +276,8 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
           : /paving|sett|brick/.test(type) || (l[5] <= 2 && !type)
             ? "#ffff00"
             : "#ff0000";
-      stroke(c, l, l[5], color);
+      c.beginPath(); for(const [u,v] of chain.points)c.lineTo(u,v);
+      c.lineWidth=l[5];c.strokeStyle=color;c.lineJoin="round";c.lineCap="round";c.setLineDash([]);c.stroke();
     }
     c.lineCap = "butt";
     for (const l of roads) {
@@ -360,14 +364,15 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
   });
   mask.colorSpace = T.NoColorSpace;
   mask.anisotropy = map.eco ? 2 : low ? 4 : 8;
-  const geo = new T.PlaneGeometry(2 * r, 2 * r, r / 2, r / 2).rotateX(
+  // Two-metre aligned terrain mesh: the exact same graded height drives feet, props and cars.
+  const geo = new T.PlaneGeometry(2 * r, 2 * r, r, r).rotateX(
     -Math.PI / 2,
   );
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++)
     pos.setY(i, map.height(x + pos.getX(i), z + pos.getZ(i)));
   geo.computeVertexNormals();
-  const mat = new T.MeshLambertMaterial({ map: mask });
+  const mat = new T.MeshPhongMaterial({ map:mask, normalMap:surfaceTexture("road").normal, normalScale:new T.Vector2(.36,.36), shininess:9, specular:0x101211 });
   mat.userData.shade = shade;
   mat.onBeforeCompile = (s) => {
     s.uniforms.shadeTex = { value: shade };
@@ -376,6 +381,9 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
     s.uniforms.pGrass = { value: surfaceTexture("grass").albedo };
     s.uniforms.pTile = { value: surfaceTexture("tile").albedo };
     s.uniforms.pWater = { value: surfaceTexture("water").albedo };
+    s.uniforms.nRoad = { value: surfaceTexture("road").normal };
+    s.uniforms.nGrass = { value: surfaceTexture("grass").normal };
+    s.uniforms.nTile = { value: surfaceTexture("tile").normal };
     s.uniforms.origin = { value: new T.Vector2(x, z) };
     for (const k of ["road", "grass", "tile"])
       s.uniforms[k + "Tex"] = { value: material(k).map };
@@ -386,7 +394,7 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
         "#include <begin_vertex>\nfield=position.xz+origin;",
       );
     s.fragmentShader =
-      "varying vec2 field;uniform sampler2D roadTex,grassTex,tileTex,shadeTex,pRoad,pGrass,pTile,pWater;uniform float terrainWet;\n" +
+      "varying vec2 field;uniform sampler2D roadTex,grassTex,tileTex,shadeTex,pRoad,pGrass,pTile,pWater,nRoad,nGrass,nTile;uniform float terrainWet;\n" +
       s.fragmentShader
         .replace(
           "#include <map_fragment>",
@@ -428,11 +436,20 @@ function ground(map, x, z, r, low, walls, trees, lamps) {
  float marking=smoothstep(.65,.99,m.g)*smoothstep(.49,.67,m.b)*m.r;
  surface=mix(surface,mix(vec3(.95,.55,.075),vec3(.83,.81,.72),smoothstep(.72,.94,m.b))*(.58+.42*smoothstep(.015,.175,aggregate.r)),marking);
 
+ float stain=texture2D(pRoad,field*.035).r;
+ surface*=mix(vec3(1.),vec3(.76,.71,.61),smoothstep(.56,.78,stain)*(.15+.14*(1.-m.r)));
  float pDetail=mix(texture2D(pGrass,field*.65).r,mix(texture2D(pRoad,field*.45).r,texture2D(pTile,field*.85).r,smoothstep(.65,.92,m.g)),m.r);
  pDetail=mix(pDetail,texture2D(pWater,field*.52).r,smoothstep(.13,.79,m.b));
  diffuseColor.rgb=surface*mix(vec3(1.),vec3(.24,.29,.37),lightMask.r*(1.-terrainWet*.58))*(1.+(pDetail-.5)*.68);
  `,
         )
+        .replace(
+          "#include <normal_fragment_maps>",
+          `
+ vec3 mapN=mix(texture2D(nGrass,field*.65).xyz,mix(texture2D(nRoad,field*.45).xyz,texture2D(nTile,field*.85).xyz,smoothstep(.65,.92,m.g)),m.r)*2.-1.;
+ mapN.xy*=normalScale*(1.-smoothstep(.18,.8,m.b)*.8);
+ normal=normalize(getTangentFrame(-vViewPosition,normal,field)*mapN);
+ `)
         .replace(
           "#include <opaque_fragment>",
           `
@@ -1926,7 +1943,11 @@ function details(map, root, x, z, low, trees) {
   const geometric = [],
     treeCandidates = [],
     budget = budgets[map.visualProfile] || (map.eco ? budgets.eco : low ? budgets.low : budgets.high);
+  const roadProps = [], powerAnchors=[];
+  const anchor = (a,b,margin=.42,maxShift=8)=>safeRoadside(map.roadIndex,a,b,{margin,maxShift,blocked:(u,v)=>map.solids.blocked(u,v,margin),valid:map.valid});
   function tree(a, b, size) {
+    const safe=anchor(a,b,.3+size*.19,3.5);if(!safe)return;
+    a=safe.x;b=safe.z;
     map.solids.post(a, b, 0.18 * size);
     trees.push([a, b, size]);
     const y = map.height(a, b);
@@ -2018,11 +2039,14 @@ function details(map, root, x, z, low, trees) {
     }
   }
   function pole(a, b, angle, type) {
+    const safe=anchor(a,b,.48,8);if(!safe)return null;
+    a=safe.x;b=safe.z;
+    roadProps.push({x:a,z:b,type});
     map.solids.post(a, b, 0.11);
     const g = group(props, a, map.height(a, b), b);
     g.rotation.y = angle;
     const lamp = type === "street_lamp",
-      h = lamp ? 6 : 3;
+      h = lamp ? 6 : type==="pole" ? 7.2 : 3;
     cyl(g, 0, h / 2, 0, 0.097, h, 0.097, 0x4a5152);
     if (lamp) {
       rod(g, [0, 5.73, 0], [1.24, 6.2, 0], 0.068, 0x434644);
@@ -2048,6 +2072,12 @@ function details(map, root, x, z, low, trees) {
         );
     } else if (type === "bus_stop")
       box(g, 0, 2.66, 0, 0.76, 0.63, 0.111, 0x194b84);
+    else if(type==="pole"){
+      rod(g,[-.38,h-.18,0],[.38,h-.18,0],.09,0x3f413a,"metal");
+      for(const X of [-.31,.31])cyl(g,X,h-.07,0,.1,.22,.1,0x8c8c80,"stone");
+      powerAnchors.push({x:a,z:b,y:map.height(a,b)+h-.04});
+    }
+    return {x:a,z:b};
   }
   for (const [a, b, type] of map.objects) {
     if (distance(a, b, x, z) > range) continue;
@@ -2069,12 +2099,38 @@ function details(map, root, x, z, low, trees) {
         );
       }
     } else if (type === "street_lamp" || type === "pole") pole(a, b, 0, type);
-    else if (type === "bench")
-      box(props, a, y + 0.45, b, 1.8, 0.25, 0.53, 0x724a31);
-    else if (type === "tower")
-      cyl(props, a, y + 9, b, 0.45, 18, 0.45, 0x925747);
-    else if (type !== "crossing")
-      cyl(props, a, y + 0.5, b, 0.19, 1, 0.19, 0x53574d);
+    else if (type !== "crossing") {
+      const radius=type==="bench"?1: type==="tower"?.55:.32;
+      const p=anchor(a,b,radius,4); if(!p)continue;
+      const u=p.x,v=p.z,Y=map.height(u,v);
+      if(type==="bench"){box(props,u,Y+.45,v,1.8,.25,.53,0x724a31);map.solids.line(u-.78,v,u+.78,v,.25);}
+      else if(type==="tower"){cyl(props,u,Y+9,v,.45,18,.45,0x925747);map.solids.post(u,v,.45);roadProps.push({x:u,z:v,type});}
+      else {cyl(props,u,Y+.5,v,.19,1,.19,0x53574d);map.solids.post(u,v,.14);}
+    }
+  }
+  function powerAnchor(a,b,maxShift=8){
+    // Reuse real mapped or already placed supports where close; no duplicate
+    // cylinder at every polyline bend. Validate clearance before adding.
+    const old=powerAnchors.find(p=>distance(a,b,p.x,p.z)<2.2);
+    if(old)return old;
+    const p=anchor(a,b,.62,maxShift);if(!p)return null;
+    const existing=powerAnchors.find(q=>distance(p.x,p.z,q.x,q.z)<2.2);
+    if(existing)return existing;
+    const h=7.2, y=map.height(p.x,p.z);
+    cyl(props,p.x,y+h*.5,p.z,.17,h,.17,0x50493e,"wood");
+    rod(props,[p.x-.42,y+h-.14,p.z],[p.x+.42,y+h-.14,p.z],.09,0x4c4b43,"metal");
+    map.solids.post(p.x,p.z,.14);roadProps.push({x:p.x,z:p.z,type:"power-support"});
+    const q={x:p.x,z:p.z,y:y+h-.03};powerAnchors.push(q);return q;
+  }
+  function powerWire(A,B,offset=0){
+    if(!A||!B||distance(A.x,A.z,B.x,B.z)<1)return;
+    const len=distance(A.x,A.z,B.x,B.z),n=Math.min(24,Math.max(4,Math.ceil(len/4)));
+    const point=i=>{
+      const t=i/n,px=A.x+(B.x-A.x)*t,pz=A.z+(B.z-A.z)*t;
+      const y=A.y+(B.y-A.y)*t-Math.sin(Math.PI*t)*Math.min(.65,len*.012)+offset;
+      return [px,Math.max(y,map.height(px,pz)+6.5),pz];
+    };
+    for(let j=0;j<n;j++)rod(props,point(j),point(j+1),.032,0x242a2c,"metal");
   }
   const used = [];
   const streetNames = new Set();
@@ -2114,15 +2170,14 @@ function details(map, root, x, z, low, trees) {
         );
         continue;
       }
-      const y = type === "power" ? 6.7 : 1.07;
-      rod(
-        props,
-        [a, map.height(a, b) + y, b],
-        [u, map.height(u, v) + y, v],
-        width,
-        0x40372d,
-      );
-      cyl(props, a, map.height(a, b) + y / 2, b, 0.14, y, 0.14, 0x494743);
+      if(type==="power"){
+        const A=powerAnchor(a,b),B=powerAnchor(u,v);
+        powerWire(A,B,0);powerWire(A,B,.23);
+        continue;
+      }
+      const y=1.07;
+      rod(props,[a,map.height(a,b)+y,b],[u,map.height(u,v)+y,v],width,0x40372d);
+      if(map.roadIndex.clearance(a,b)>.22)cyl(props,a,map.height(a,b)+y/2,b,.14,y,.14,0x494743);
     }
     if (type !== "road" || width < 4) continue;
     if (l[9]?.bridge && l[9].bridge !== "no" && distance(x, z, a, b) < 100) {
@@ -2155,13 +2210,8 @@ function details(map, root, x, z, low, trees) {
             B = b + nz * side * r + ((v - b) * n) / len;
           const C = a + nx * side * r + ((u - a) * t) / len,
             D = b + nz * side * r + ((v - b) * t) / len;
-          const cross = nearest(
-            (A + C) / 2,
-            (B + D) / 2,
-            map.lines,
-            (o) => o !== l && o[10] !== l[10] && o[5] >= 2.5,
-          );
-          if (cross && cross.d < cross.line[5] / 2 + 0.42) continue;
+          const mx=(A+C)/2,mz=(B+D)/2;
+          if(map.roadIndex.local(mx,mz).some(o=>o!==l&&o[10]!==l[10]&&o[5]>=2.5&&roadProjection(o,mx,mz)?.clearance<.42))continue;
           const h = map.height(A, B),
             H = map.height(C, D);
           box(
@@ -2184,26 +2234,9 @@ function details(map, root, x, z, low, trees) {
         distance(a, b, 16481.68, 33834.2) > 42 &&
         distance(u, v, 16481.68, 33834.2) > 42
       ) {
-        const x1 = a - nx * (width / 2 + 1.62),
-          z1 = b - nz * (width / 2 + 1.62),
-          x2 = u - nx * (width / 2 + 1.62),
-          z2 = v - nz * (width / 2 + 1.62);
-        const y1 = map.height(x1, z1) + 6.3,
-          y2 = map.height(x2, z2) + 6.3;
-        for (const [xx, yy, zz] of [
-          [x1, y1, z1],
-          [x2, y2, z2],
-        ])
-          cyl(props, xx, yy - 3.19, zz, 0.116, 6.86, 0.116, 0x403830);
-        for (let k = 0; k < 2; k++)
-          for (let n = 0; n < 8; n++) {
-            const point = (i) => [
-              x1 + ((x2 - x1) * i) / 8,
-              y1 + ((y2 - y1) * i) / 8 - Math.sin(i * 0.393) * 0.66 + k * 0.27,
-              z1 + ((z2 - z1) * i) / 8,
-            ];
-            rod(props, point(n), point(n + 1), 0.032, 0x15191c);
-          }
+        const A=powerAnchor(a-nx*(width/2+1.62),b-nz*(width/2+1.62),5);
+        const B=powerAnchor(u-nx*(width/2+1.62),v-nz*(width/2+1.62),5);
+        powerWire(A,B,0);powerWire(A,B,.27);
       }
     }
     // The central shopping promenade uses paired lanterns and granite bollards.
@@ -2214,9 +2247,10 @@ function details(map, root, x, z, low, trees) {
         if (distance(x, z, px, pz) > range) continue;
         const idx = Math.floor(t / 3.25);
         for (const side of [-1, 1]) {
-          const X = px + nx * side * (width * 0.5 + 0.53),
-            Z = pz + nz * side * (width * 0.5 + 0.53),
-            Y = map.height(X, Z);
+          const pos=anchor(px+nx*side*(width*.5+.53),pz+nz*side*(width*.5+.53),.5,2.1);
+          if(!pos)continue;
+          const X=pos.x,Z=pos.z,Y=map.height(X,Z);
+          roadProps.push({x:X,z:Z,type:"promenade-post"});
           map.solids.post(X, Z, 0.24);
           if (idx % 6 !== 2) {
             ball(props, X, Y + 0.215, Z, 0.54, 0.52, 0.54, 0x726f64, "stone");
@@ -2314,8 +2348,7 @@ function details(map, root, x, z, low, trees) {
         continue;
       if (A > 135 && A < 156 && B > 22 && B < 45) continue;
       if (Math.abs(A + 32) < 5 && Math.abs(B - 50) < 15) continue;
-      const roadHit = nearest(A, B, map.lines, (o) => o !== l);
-      if (roadHit && roadHit.d < roadHit.line[5] / 2 + 0.32) continue;
+      if (map.roadIndex.clearance(A,B)<.32) continue;
       // Reuse the existing atlas, one plaque per named street on a clear verge.
       if (
         width >= 5 &&
@@ -2351,12 +2384,10 @@ function details(map, root, x, z, low, trees) {
         seed > 0.68 &&
         distance(j, k, 16481.68, 33834.2) > 40
       ) {
-        const g = group(
-          props,
-          j - nx * side * r,
-          map.height(j, k),
-          k - nz * side * r,
-        );
+        const flag=anchor(j-nx*side*r,k-nz*side*r,.45,2);
+        if(!flag)continue;
+        const g=group(props,flag.x,map.height(flag.x,flag.z),flag.z);
+        roadProps.push({x:flag.x,z:flag.z,type:"flag"});map.solids.post(flag.x,flag.z,.1);
         g.rotation.y = angle;
         cyl(g, 0, 2, 0, 0.036, 4, 0.036, 0x72614f);
         for (let f = 0; f < 2; f++)
@@ -2396,7 +2427,8 @@ function details(map, root, x, z, low, trees) {
     const a = hit.x - r * Math.sin(theta),
       b = hit.z - r * Math.cos(theta);
     if (signs.some((o) => distance(o.a, o.b, a, b) < 2.6)) continue;
-    signs.push({ a, b, theta, spot });
+    const safe=anchor(a,b,.65,3);
+    if(safe)signs.push({a:safe.x,b:safe.z,theta,spot});
   }
   if (signs.length) {
     // Stay inside a 4096-pixel texture even on crowded commercial streets.
@@ -2646,6 +2678,7 @@ function details(map, root, x, z, low, trees) {
   for (const t of treeCandidates) if (!chosen.has(t)) renderTree(t);
   bake(props);
   addProceduralTrees(root, geometric, budget, true);
+  map.roadProps=roadProps;
   return lamps;
 }
 
@@ -2680,6 +2713,7 @@ function dispose(root) {
   root.removeFromParent();
   root.traverse((o) => {
     if (!o.isMesh) return;
+    if(o.isReflector){o.dispose();o.geometry.dispose();return;}
     if (o.isInstancedMesh) o.dispose();
     o.geometry.dispose();
     o.customDepthMaterial?.dispose();
@@ -2765,9 +2799,12 @@ export function streetWorld(scene) {
     if (nearSite) {
       x = BX;
       z = BZ;
-    }
+    } else { x=Math.round(x/2)*2; z=Math.round(z/2)*2; }
     const r = nearSite ? (low ? 176 : 228) : eco ? 96 : low ? 124 : 192;
     map.site = prepareSite(map, x, z, r);
+    map.roadIndex=createRoadIndex(map.lines);
+    // Preserve special courtyard levels; grade actual street terrain elsewhere.
+    if(!map.site)map.height=createRoadHeight(map.roadIndex,map.height);
     updateRelief(map, x, z, low);
     const root = new T.Group();
     const skirt = new T.Mesh(
@@ -2825,6 +2862,7 @@ export function streetWorld(scene) {
     const floor = ground(map, x, z, r, low, walls, trees, world.lamps);
     floor.material.userData.local = true;
     root.add(floor);
+    if(!map.site)addPlanarWater(root,map,x,z,map.visualProfile||"low",breeze);
 
     dispose(world.root);
     world.root = root;
@@ -2833,6 +2871,9 @@ export function streetWorld(scene) {
     world.cx = x;
     world.cz = z;
     world.radius = r;
+    const audit=map.roadProps||[];
+    root.userData.roadAudit={posts:audit.length,unsafe:audit.filter(p=>map.roadIndex.clearance(p.x,p.z)<.22).length};
+    if(typeof globalThis.__lintasQA==="function")globalThis.__lintasQA({x,z,...root.userData.roadAudit,reflector:root.children.some(o=>o.isReflector)});
     world.refreshDistance = nearSite ? 105 : r * 0.4;
     for (const [a, b, u, v, type, , name, road, surface, tags] of map.lines) {
       if (
@@ -2840,11 +2881,6 @@ export function streetWorld(scene) {
         !["kerb", "gate", "ditch"].includes(tags?.barrier)
       )
         map.solids.line(a, b, u, v, 0.12);
-    }
-    for (const [a, b, type] of map.objects) {
-      if (type === "bench") map.solids.line(a - 0.78, b, a + 0.78, b, 0.25);
-      if (["bollard", "tower", "waste_basket"].includes(type))
-        map.solids.post(a, b, type === "tower" ? 0.45 : 0.14);
     }
     world.blocked = (a, b, radius = 0.29) => {
       if (map.site && solid(a, b)) return true;

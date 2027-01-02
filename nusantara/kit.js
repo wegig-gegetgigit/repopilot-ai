@@ -129,10 +129,10 @@ export function material(key = "base") {
       vertexColors: true,
       side: T.DoubleSide,
     };
-    const m =
-      key === "glow"
-        ? new T.MeshBasicMaterial(options)
-        : new T.MeshLambertMaterial(options);
+    const normalSurface=["wall","facades","stone","wood","roof","tile","road","grass","cloth","metal","rubber","skin","hair","paint"].includes(key);
+    const m=key==="glow"?new T.MeshBasicMaterial(options)
+      :normalSurface?new T.MeshPhongMaterial({...options,shininess:key==="metal"?30: key==="paint"?48:8,specular:key==="metal"?0x3a3b3a:0x171817})
+      :new T.MeshLambertMaterial(options);
     if (key === "cloth") {
       // Retain the denim weave without dyeing every shirt blue.
       m.onBeforeCompile = (shader) => {
@@ -172,7 +172,7 @@ export function material(key = "base") {
           );
       };
     }
-    if (!["sign", "glow"].includes(key)) applyProceduralSurface(m, key);
+    if (!["sign", "glow"].includes(key)) applyProceduralSurface(m,key,normalSurface);
     mats.set(key, m);
   }
   return mats.get(key);
